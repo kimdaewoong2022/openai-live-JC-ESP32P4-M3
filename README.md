@@ -8,6 +8,16 @@ Turn a GUITION JC-ESP32P4-M3-DEV into a Korean voice assistant. Tap the screen t
 
 보드에서 한국어로 대화하고 실시간 자막을 확인하세요. 대화를 마치면 USB 키보드로 요약이나 전체 대화를 입력할 수 있습니다. [한국어 설치 및 사용 방법](README.ko.md)
 
+## Photos of the device
+
+<p align="center">
+  <a href="docs/photos/jc-esp32p4-m3.png"><img src="docs/photos/jc-esp32p4-m3.png" width="600" alt="JC-ESP32P4-M3 running OpenAI Live, showing the home screen, the completed Korean conversation and the rear of the board"></a>
+</p>
+
+The top row shows the home screen with the external speaker on the left and a completed conversation with USB keyboard output available on the right. The bottom photo shows the back of the board. [View the full-size photo](docs/photos/jc-esp32p4-m3.png).
+
+## Screen walkthrough
+
 | 1 · Start a conversation | 2 · Follow the captions | 3 · Choose what to type |
 |:---:|:---:|:---:|
 | ![Animated home screen with volume and start controls](docs/screens/motion-home.gif) | ![Live transcript with Korean speaker labels](docs/screens/chat.png) | ![USB keyboard panel with summary and full transcript options](docs/screens/export-confirm.png) |

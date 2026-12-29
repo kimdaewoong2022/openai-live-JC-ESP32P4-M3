@@ -6,6 +6,16 @@ GUITION JC-ESP32P4-M3-DEV에서 한국어로 대화하고 나와 AI의 말을 �
 
 **작성자** [kimdaewoong2022](https://github.com/kimdaewoong2022) · **펌웨어** 1.5.0 · **사용한 오픈소스** [OpenAI Live SDK for ESP32](https://github.com/openai/openai-live-esp32)
 
+## 실물 사진
+
+<p align="center">
+  <a href="docs/photos/jc-esp32p4-m3.png"><img src="docs/photos/jc-esp32p4-m3.png" width="600" alt="JC-ESP32P4-M3에서 실행 중인 OpenAI Live 홈 화면과 대화 종료 후 한글 자막, 보드 뒷면"></a>
+</p>
+
+왼쪽 위는 외장 스피커를 연결한 홈 화면입니다. 오른쪽 위에는 대화 종료 후 한글 자막과 USB 키보드가 연결돼 활성화된 **대화 내용 출력** 버튼이 보입니다. 아래는 보드 뒷면입니다. [원본 크기로 보기](docs/photos/jc-esp32p4-m3.png)
+
+## 화면으로 보는 사용 순서
+
 | 1 · 대화 시작 | 2 · 실시간 한글 자막 | 3 · 요약 또는 전체 대화 선택 |
 |:---:|:---:|:---:|
 | ![음량과 대화 시작 버튼이 있는 홈 화면](docs/screens/motion-home.gif) | ![나와 AI의 문답이 구분되는 자막 화면](docs/screens/chat.png) | ![입력 방식과 출력할 내용을 선택하는 화면](docs/screens/export-confirm.png) |
