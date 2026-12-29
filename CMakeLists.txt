@@ -1,0 +1,8 @@
+cmake_minimum_required(VERSION 3.20)
+set(LIVE_SDK "${CMAKE_CURRENT_LIST_DIR}/vendor/openai-live-esp32")
+set(EXTRA_COMPONENT_DIRS "${LIVE_SDK}/components/live")
+set(ENV{P4_PROBE} "${PROBE}")
+set(COMPONENTS main)
+set(PROJECT_VER "0.1.0")
+include($ENV{IDF_PATH}/tools/cmake/project.cmake)
+project(p4_probe)

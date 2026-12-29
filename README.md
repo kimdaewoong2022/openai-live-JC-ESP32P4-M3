@@ -1,2 +1,90 @@
-# openai-live-JC-ESP32P4-M3
-openai live JC-ESP32P4-M3
+# OpenAI Live for JC-ESP32P4-M3
+
+**English** · [한국어 안내서](README.ko.md) · [Build and test notes](docs/DEVELOPMENT.md) · [Apache-2.0](LICENSE)
+
+Turn a GUITION JC-ESP32P4-M3-DEV into a Korean voice assistant. Tap the screen to start speaking, follow both sides of the conversation in Korean, then have the board type a summary or the transcript into the text field you choose.
+
+**Author** [kimdaewoong2022](https://github.com/kimdaewoong2022) · **Firmware** 1.5.0 · **Built with** [OpenAI Live SDK for ESP32](https://github.com/openai/openai-live-esp32)
+
+보드에서 한국어로 대화하고 실시간 자막을 확인하세요. 대화를 마치면 USB 키보드로 요약이나 전체 대화를 입력할 수 있습니다. [한국어 설치 및 사용 방법](README.ko.md)
+
+| 1 · Start a conversation | 2 · Follow the captions | 3 · Choose what to type |
+|:---:|:---:|:---:|
+| ![Animated home screen with volume and start controls](docs/screens/motion-home.gif) | ![Live transcript with Korean speaker labels](docs/screens/chat.png) | ![USB keyboard panel with summary and full transcript options](docs/screens/export-confirm.png) |
+
+These are captures from the firmware renderer using synthetic dialogue and network names. The on-device menus are in Korean. [Watch the conversation animation](docs/screens/motion-chat.gif).
+
+## Hardware
+
+The reference unit has an ESP32-P4 revision 1.3, 16 MiB flash, 32 MiB PSRAM, a 480 × 800 portrait display, GT911 touch, an ES8311 audio codec and an ESP32-C6 Wi-Fi companion. Connect a compatible speaker to **CN1**. The firmware uses the built-in microphone and 24 kHz mono audio.
+
+| Connector on this board | Use |
+|---|---|
+| **USB2** · Serial/JTAG | Back up, install and run diagnostics. |
+| **USB3** · high-speed USB | Type into the active Mac text field using USB HID. No receiver app is needed. |
+
+Use one data cable. Move it to USB3 **before** starting a conversation if you plan to export. Disconnecting the only power source clears the in-memory transcript.
+
+## Build and install
+
+Start in a shell with [ESP-IDF v5.5.6](https://github.com/espressif/esp-idf/releases/tag/v5.5.6) installed for `esp32p4` and its `export.sh` sourced. The tested environment is macOS with Git, CMake, Ninja, Python 3.12 or newer, esptool 4.14.0 and pyserial 3.5. No API key is required to compile.
+
+```sh
+git clone https://github.com/kimdaewoong2022/openai-live-JC-ESP32P4-M3.git
+cd openai-live-JC-ESP32P4-M3
+./scripts/prepare.sh
+./firmware/build.sh
+```
+
+The first command after cloning fetches pinned dependencies. The build produces `firmware/build/jc_p4_live.bin`. Connect only the intended board via USB2 and close any serial monitor.
+
+**Back up before writing.** The installer targets the specific factory layout checked in [install.py](install.py). It requires an original vendor image, an unprotected matching chip and flash, and unused space for two settings sectors. If a check fails, stop and review the layout. A generic `idf.py flash` or full erase could overwrite the original partition table or data.
+
+```sh
+# First installation only
+python device.py backup
+python device.py verify
+
+# Validate, then write the application only
+python install.py preflight
+python install.py install
+```
+
+Type `JC-ESP32P4-M3-DEV` when prompted. The installer checks the full 16 MiB image and writes only within the 7 MiB app slot at `0x20000`. Keep the entire private `backups/` directory for updates and recovery. For an update, rebuild, verify the existing backup and run the two installer commands again.
+
+## First conversation
+
+| Settings | Wi-Fi selection | Listening |
+|:---:|:---:|:---:|
+| ![Display settings and audio test](docs/screens/settings.png) | ![Simulated Wi-Fi list](docs/screens/wifi.png) | ![Voice activity indicator](docs/screens/listening.png) |
+
+1. Open **설정 → Wi-Fi** and join a 2.4 GHz WPA2/WPA3 personal network. Wait for **연결됨**.
+2. Open **설정 → OpenAI API 키**. Enter your own key directly or pair a phone on the same trusted network. The one-time QR code expires after five minutes. Compare the full SHA-256 certificate fingerprint on the phone and board before entering a key. If you cannot verify it, use direct entry. Confirm the submitted key on the board.
+3. Try **자막 미리보기** for offline demo captions or **설정 → 스피커와 마이크 검사** to test audio.
+4. Tap **대화 시작**, wait for **듣는 중** and speak. **나** labels your words and **AI** labels replies. Scroll back through captions, adjust volume or tap **마이크 끄기** to mute. Tap **대화 종료** to finish.
+
+A live session sends microphone audio to OpenAI and may incur API charges. You need access to the models used by the [Live configuration](firmware/main/p4_live.c). Model availability and speech recognition can affect the result.
+
+## Type the result into a document
+
+| After the call | Typing in progress | USB unavailable |
+|:---:|:---:|:---:|
+| ![Export action on an ended conversation](docs/screens/export-ready.png) | ![Progress and stop button](docs/screens/export-progress.png) | ![Disabled export button](docs/screens/export-offline.png) |
+
+1. Before leaving the end screen, tap **대화 내용 출력**. Select **요약** for highlights or **전체 대화** for all available captions.
+2. Match the board and Mac input sources. **두벌식** uses Korean two-set and spells Latin letters as Korean letter names. For mixed Korean and English, select **Unicode Hex Input** on both devices.
+3. Click the intended text field, then tap **입력 시작** on the board. Keep focus there until typing finishes. **입력 중지** stops future keystrokes. Retrying starts from the beginning.
+
+The button is disabled without a connected USB3 keyboard host or captions. The board cannot see the focused app. Avoid terminals and password fields. Output is one line with ` / ` between turns and no Enter or Tab. Test first in a blank editor via [설정 → USB 키보드 테스트](docs/screens/export-test.png) using `한글 입력 123`.
+
+### Privacy and limitations
+
+- The [local summarizer](firmware/main/note_text.c) selects up to three representative exchanges, two decisions and two tasks from captions. It makes no extra API call. Review the full text for missed context.
+- Up to 2 MiB of volatile memory holds caption fragments received before the stop request. A late final word can be absent. A warning indicates partial history. Leaving the end screen, starting another session or losing power clears the export archive.
+- Wi-Fi and API credentials can persist on flash. The encryption key is stored on the same chip. Keep physical access and flash backups private. Never publish keys, personal transcripts, pairing QR codes or flash dumps. [Recovery and local tests](docs/DEVELOPMENT.md)
+
+## Credits and licensing
+
+This independent port uses the [OpenAI Live SDK for ESP32](https://github.com/openai/openai-live-esp32) at [4d7aacd](https://github.com/openai/openai-live-esp32/tree/4d7aacd963479d09f14b685946e8e4d0c42b8fa2). The [included subset](vendor/openai-live-esp32) contains board-specific caption, playout and transport changes. See [NOTICE](NOTICE), the [SDK notices](vendor/openai-live-esp32/NOTICE) and [third-party licenses](vendor/openai-live-esp32/THIRD_PARTY_NOTICES.md).
+
+Original port code © 2026 kimdaewoong2022, licensed under [Apache-2.0](LICENSE). The [Noto Sans KR glyphs](docs/NotoSansKR-OFL.txt), [Nayuki QR generator](vendor/qrcodegen/qrcodegen.c) and other third-party works retain their own licenses.

@@ -1,0 +1,9 @@
+* text=auto
+*.bin binary
+*.gif binary
+*.png binary
+*.sh text eol=lf
+*.command text eol=lf
+*.py text eol=lf
+*.inc linguist-generated=true
+vendor/** linguist-vendored=true

@@ -1,0 +1,3 @@
+# Size check only. Install the app alone at the existing factory offset.
+# Name, Type, SubType, Offset, Size
+factory,app,factory,0x20000,0x700000

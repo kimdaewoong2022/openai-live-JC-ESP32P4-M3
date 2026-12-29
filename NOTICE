@@ -1,0 +1,29 @@
+OpenAI Live for JC-ESP32P4-M3
+Copyright 2026 kimdaewoong2022
+https://github.com/kimdaewoong2022/openai-live-JC-ESP32P4-M3
+
+This community port includes portions of OpenAI Live SDK for ESP32.
+Copyright 2026 OpenAI
+https://github.com/openai/openai-live-esp32
+Base commit 4d7aacd963479d09f14b685946e8e4d0c42b8fa2
+
+kimdaewoong2022 modified the SDK adapter and peer transport for this board.
+Changes include on-device provisioning, capture of subtitle deltas, connection
+and playout diagnostics, packet reordering and bounded Opus loss recovery.
+The modified files in components/live_esp32 and packages/peer are marked
+within vendor/openai-live-esp32. The port adds p4_loss.hpp.
+
+The original notices and licenses in vendor/openai-live-esp32, including
+its NOTICE, THIRD_PARTY_NOTICES.md, packages/peer/NOTICE, LICENSE.libpeer,
+and the licenses under packages/peer/licenses, remain applicable.
+
+Noto Sans KR font data, subset and rasterized for the display
+Copyright 2014-2021 Adobe (http://www.adobe.com/), with Reserved Font Name 'Source'
+SIL Open Font License 1.1, see docs/NotoSansKR-OFL.txt.
+
+QR Code generator library (C)
+Copyright (c) Project Nayuki
+MIT License, see vendor/qrcodegen/qrcodegen.c and qrcodegen.h.
+
+Third-party works retain their original terms. The project is independent
+of OpenAI, Espressif and GUITION.
