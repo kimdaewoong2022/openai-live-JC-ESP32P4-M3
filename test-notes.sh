@@ -20,4 +20,4 @@ mkdir -p "$work/class/hid" "$work/freertos"
 for header in freertos/FreeRTOS.h freertos/task.h esp_heap_caps.h tinyusb.h tinyusb_default_config.h class/hid/hid_device.h; do
     touch "$work/$header"
 done
-native_test notes -Wno-unused-parameter firmware/main/p4_notes.c firmware/main/note_text.c firmware/main/hid_text.c
+native_test notes -Wno-unused-parameter firmware/main/p4_notes.c firmware/main/ui_text.c firmware/main/note_text.c firmware/main/hid_text.c

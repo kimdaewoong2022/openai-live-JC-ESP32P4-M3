@@ -152,6 +152,13 @@ int main(void)
     assert(!strcmp(job.text,"한글 입력 123"));
     finish();
     assert(count>10 && notes_state(true)==EXPORT_SENT);
+    for (unsigned lang=LANG_EN; lang<LANG_COUNT; ++lang) {
+        reset_frames();
+        notes_export(true,false,false,lang);
+        assert(job.hex && !strcmp(job.text,ui_text(lang,TXT_CONTROL_USB_SAMPLE)));
+        finish();
+        assert(count>10 && notes_state(true)==EXPORT_SENT);
+    }
     reset_frames();
     notes_begin(100);
     notes_delta(LIVE_SPEAKER_USER,"Decidí viajar.",100,200);

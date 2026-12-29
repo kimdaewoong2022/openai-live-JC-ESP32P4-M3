@@ -1,5 +1,6 @@
 // USB3, physical confirmation only. No host commands or Enter.
 #include "p4_keyboard.h"
+#include "ui_text.h"
 #include "hid_text.h"
 #include "note_text.h"
 #include <stdatomic.h>
@@ -155,7 +156,7 @@ bool keyboard_start(const uint8_t *data,size_t size,bool sample,bool full,bool h
                     unsigned language)
 {
     if (keyboard_busy() || !keyboard_connected()) return false;
-    const char *test="한글 입력 123";
+    const char *test=ui_text(language, TXT_CONTROL_USB_SAMPLE);
     size_t capacity=sample ? strlen(test)+1 : full ? size+64 : 4096;
     job.generation=keyboard_epoch();
     job.hex=hex || language!=LANG_KO;

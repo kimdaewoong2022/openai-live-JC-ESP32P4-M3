@@ -3,6 +3,7 @@
 #include <string.h>
 #include "screen.h"
 #include "ui.h"
+#include "ui_text.h"
 #include "wifi.h"
 #include "p4_panel.h"
 #include "p4_live.h"
@@ -40,6 +41,7 @@ bool screen_ready(void) { return display; }
 bool screen_touch(void) { return display && ui.touch_ok; }
 unsigned screen_page(void) { return state?ui.page:HOME; }
 unsigned screen_taps(void) { return taps; }
+unsigned screen_language(void) { return state ? ui.language : LANG_KO; }
 bool screen_busy(void)
 {
     return display && (ui.export_panel || joining || ui.wifi.scanning || ui.page>=WIFI_PASSWORD);
@@ -317,12 +319,12 @@ static void update_call(uint32_t now)
         ui.call=normal?FINISHED:INTERRUPTED;
         ui.retryable=!strcmp(reason,"disconnected") || !strcmp(reason,"channel") ||
                      !strcmp(reason,"offline") || !strcmp(reason,"timeout");
-        ui.notice=!strcmp(reason,"idle")?"새 자막이 없어 대화를 종료했어요":
-            ui.retryable?"연결 끊김 · 다시 연결하면 새 대화가 시작됩니다":
-            normal?NULL:!strcmp(reason,"auth")?"설정에서 API 키를 확인해 주세요":
-            !strcmp(reason,"forbidden") || !strcmp(reason,"model")?"모델 접근 권한을 확인해 주세요":
-            !strcmp(reason,"limit")?"API 사용 한도와 잔액을 확인해 주세요":
-            "네트워크와 API 설정을 확인해 주세요";
+        ui.notice=!strcmp(reason,"idle")?ui_text(ui.language, TXT_CONTROL_IDLE_NOTICE):
+            ui.retryable?ui_text(ui.language, TXT_CONTROL_DISCONNECT_NOTICE):
+            normal?NULL:!strcmp(reason,"auth")?ui_text(ui.language, TXT_CONTROL_CHECK_API_KEY):
+            !strcmp(reason,"forbidden") || !strcmp(reason,"model")?ui_text(ui.language, TXT_CONTROL_CHECK_MODEL):
+            !strcmp(reason,"limit")?ui_text(ui.language, TXT_CONTROL_CHECK_LIMIT):
+            ui_text(ui.language, TXT_CONTROL_CHECK_NETWORK);
         in_call=false;
         ui.export_state=notes_state(false);
         ui.export_partial=notes_partial();
@@ -369,7 +371,7 @@ static void dispatch(action_t action, uint32_t now)
             ui.page=CHAT;
             ui.call=INTERRUPTED;
             ui.retryable=false;
-            ui.notice="Wi-Fi와 API 키를 확인해 주세요";
+            ui.notice=ui_text(ui.language, TXT_CONTROL_CHECK_WIFI_KEY);
             ui_render(&ui);
         }
         break;

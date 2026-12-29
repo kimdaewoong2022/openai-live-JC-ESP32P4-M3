@@ -1,7 +1,7 @@
 get_filename_component(repo "${CMAKE_CURRENT_LIST_DIR}/../.." ABSOLUTE)
 idf_component_register(SRCS "main.c" "p4_audio.c" "p4_live.c" "wifi.c" "settings.c"
     "p4_bus.c" "screen.c" "motion.c" "p4_panel.c" "ui.c" "p4_notes.c" "phone/p4_phone.c"
-    "p4_keyboard.c" "note_text.c" "hid_text.c"
+    "ui_text.c" "p4_keyboard.c" "note_text.c" "hid_text.c"
     "${repo}/main/pairing_qr.c" "${repo}/vendor/qrcodegen/qrcodegen.c"
     PRIV_INCLUDE_DIRS "." "phone" "${repo}/main" "${repo}/vendor/qrcodegen" "${repo}/components/guition_network/include"
     EMBED_FILES "font.bin" "${repo}/main/orb.bin"

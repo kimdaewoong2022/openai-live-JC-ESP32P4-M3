@@ -20,6 +20,16 @@ From the project root, run `./scripts/prepare.sh` then `./firmware/build.sh`. [T
 
 프로젝트 루트에서 `./scripts/prepare.sh`와 `./firmware/build.sh`를 차례로 실행합니다. 의존성은 `.tools/`에 준비됩니다. 빌드와 보드 관리 도구 모두 같은 Python 환경을 사용합니다. 최상위 `build.sh`는 RAM 진단 전용입니다.
 
+## Localizing the interface · 화면 문구 번역
+
+Use the existing conversation language for all screens. Add one `UI_TEXT` row per message to [setup](../firmware/main/ui_setup.inc) or [controls](../firmware/main/ui_controls.inc) in Korean, English, Japanese, simplified Chinese and Spanish order. Keep format specifiers consistent across languages. Look up the ID with `tr(s, TXT_…)` inside the renderer or `ui_text(language, TXT_…)` elsewhere. Leave network names, user input and the native names in the language picker unchanged. [Regenerate the font](#generated-assets--화면-리소스) and review each language at 480 × 800.
+
+화면은 기존 대화 언어 설정을 사용합니다. 설정 관련 문구는 `ui_setup.inc`, 조작 문구는 `ui_controls.inc`에 한 문구당 한 줄씩 한국어·영어·일본어·중국어 간체·스페인어 순서로 작성합니다. 언어별 서식 지정자가 같은지 확인하고, 네트워크 이름과 사용자 입력, 언어 선택 목록의 원래 이름은 그대로 둡니다. [글꼴을 다시 생성](#generated-assets--화면-리소스)한 뒤 각 언어의 480 × 800 화면을 확인합니다.
+
+The [phone setup page](../components/guition_phone/setup.js) reads the language from the QR URL fragment. A plain token selects Korean. The other suffixes are `.en`, `.ja`, `.zh` and `.es`. The page removes the suffix before submitting the token. Run the phone tests with Node.js 24 and synthetic data.
+
+[휴대폰 등록 페이지](../components/guition_phone/setup.js)는 QR 주소의 `#` 뒤에서 언어를 읽습니다. 한국어는 기존 토큰을 그대로 사용하며 다른 언어는 `.en`, `.ja`, `.zh`, `.es` 접미사를 붙입니다. 토큰 전송 전에 접미사를 제거합니다. 휴대폰 페이지는 Node.js 24에서 가상 데이터로 검사합니다.
+
 ## Offline tests · 보드 없이 검사
 
 The native tests use a C/C++ compiler, AddressSanitizer and UndefinedBehaviorSanitizer. Install Pillow for GIF generation. The screen test uses macOS `sips` or ImageMagick and verifies the synthetic QR fixture with Swift on macOS. Images generated in `results/screens/` are local. The README uses a reviewed selection in `docs/screens/`.
@@ -33,6 +43,7 @@ python -m pip install Pillow
 ./test-notes.sh
 ./test-language.sh
 ./test-settings.sh
+node --test tests/phone.test.mjs
 python -B -m unittest discover -s tests -p 'test_public_device.py' -v
 c++ -std=c++17 -Ivendor/openai-live-esp32/components/live_esp32 tests/loss_test.cpp -o .tools/test-loss
 .tools/test-loss

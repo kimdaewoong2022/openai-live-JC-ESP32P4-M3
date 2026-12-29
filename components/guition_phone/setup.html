@@ -5,12 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="dark">
 <meta name="theme-color" content="#080c18">
-<title>API 키 등록 · OpenAI Live</title>
+<title>OpenAI Live</title>
 <link rel="icon" href="data:,">
 <style>
 *{box-sizing:border-box}
 :root{--accent:#64f2d9;--base:#080c18;--sub:#b3c2d6;--edge:#29394d;--error:#ffab99}
-body{margin:0;background:var(--base);color:#f5f8ff;font:16px/1.55 -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo",system-ui,sans-serif;letter-spacing:-.02em;word-break:keep-all}
+body{margin:0;background:var(--base);color:#f5f8ff;font:16px/1.55 -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo",system-ui,sans-serif;letter-spacing:-.02em;overflow-wrap:anywhere}
+:lang(ko){word-break:keep-all}
+noscript p{margin-top:20px}
 main{margin:auto;padding:max(26px,env(safe-area-inset-top)) clamp(18px,6vw,32px) max(32px,env(safe-area-inset-bottom));max-width:520px}
 header,.row,button,.input{display:flex;align-items:center;gap:10px}
 header{font-size:19px;font-weight:700}
@@ -47,31 +49,36 @@ footer svg{margin-top:3px}
 <main>
 <header>
 <svg width="30" height="30" viewBox="0 0 30 30" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" aria-hidden="true"><path d="M3 12v6m6-11v16m6-20v24m6-20v16m6-11v6"/></svg>
-OpenAI Live <time id="timer" aria-label="남은 시간" hidden></time>
+OpenAI Live <time id="timer" hidden></time>
 </header>
 <section aria-live="polite">
-<h1 id="title">기기 확인 중</h1>
-<p id="message">잠시만 기다려 주세요.</p>
+<h1 id="title"></h1>
+<p id="message"></p>
 <output id="result" hidden></output>
 </section>
-<noscript>브라우저의 자바스크립트를 활성화하거나 기기에서 직접 입력해 주세요.</noscript>
+<noscript>
+<p lang="ko">브라우저에서 JavaScript를 켜거나 기기에서 직접 입력해 주세요.</p>
+<p lang="en">Enable JavaScript in your browser or enter the key directly on the device.</p>
+<p lang="ja">ブラウザで JavaScript を有効にするか、デバイスでキーを直接入力してください。</p>
+<p lang="zh-Hans">请在浏览器中启用 JavaScript，或直接在设备上输入密钥。</p>
+<p lang="es">Activa JavaScript en el navegador o introduce la clave directamente en el dispositivo.</p>
+</noscript>
 <section id="details" hidden>
 <label id="check">
 <input id="verified" type="checkbox" autocomplete="off">
-<span>브라우저의 인증서 SHA-256 지문이 기기 화면과 일치합니다.
-<small>지문을 확인할 수 없다면 기기에서 직접 입력해 주세요.</small></span>
+<span><span id="fingerprint"></span><small id="fallback"></small></span>
 </label>
-<div class="row"><label for="key">OpenAI API 키</label><output id="count">0 / 511</output></div>
+<div class="row"><label id="keyLabel" for="key"></label><output id="count">0 / 511</output></div>
 <div class="input">
 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="4" y="10" width="16" height="12" rx="3"/><path d="M7 10V7a5 5 0 0 1 10 0v3M12 15v3"/></svg>
-<input id="key" type="password" autocapitalize="none" autocorrect="off" spellcheck="false" autocomplete="off" placeholder="API 키 붙여넣기" aria-describedby="notice" enterkeyhint="send" disabled>
+<input id="key" type="password" autocapitalize="none" autocorrect="off" spellcheck="false" autocomplete="off" aria-describedby="notice" enterkeyhint="send" disabled>
 </div>
 <p id="notice" class="warn" role="alert"></p>
-<button id="send" type="button" disabled>기기로 보내기</button>
+<button id="send" type="button" disabled></button>
 </section>
-<footer>
+<footer id="footer" hidden>
 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 3.5 6v5c0 5 3 8 8.5 11 5.5-3 8.5-6 8.5-11V6L12 2Z"/><path d="m8.5 11.8 2.4 2.4 4.6-4.6"/></svg>
-<span>등록 페이지는 키를 기기로만 전송합니다. 저장하려면 기기에서 승인이 필요합니다.</span>
+<span id="privacy"></span>
 </footer>
 </main>
 </body>

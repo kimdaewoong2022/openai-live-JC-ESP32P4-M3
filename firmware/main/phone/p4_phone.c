@@ -10,6 +10,25 @@ static uint8_t modules[PAIRING_QR_SIDE * PAIRING_QR_SIDE];
 static uint32_t network_epoch;
 static bool running;
 
+static int encode_qr(unsigned language)
+{
+    // A display hint in the fragment stays on the phone. Leave the server's
+    // snapshot and the original Korean QR format unchanged.
+    static const char suffixes[LANG_COUNT][4] = {
+        [LANG_KO] = "", [LANG_EN] = ".en", [LANG_JA] = ".ja",
+        [LANG_ZH] = ".zh", [LANG_ES] = ".es",
+    };
+    const char *suffix = suffixes[language < LANG_COUNT ? language : LANG_KO];
+    char url[sizeof snapshot.url];
+    size_t n = strnlen(snapshot.url, sizeof snapshot.url), extra = strlen(suffix) + 1;
+    if (n + extra > sizeof url) return 0;
+    memcpy(url, snapshot.url, n);
+    memcpy(url + n, suffix, extra);
+    int size = pairing_qr_encode(url, modules);
+    explicit_bzero(url, sizeof url);
+    return size;
+}
+
 void p4_phone_cancel(ui_t *ui)
 {
     if (running) guition_phone_cancel();
@@ -48,7 +67,7 @@ void p4_phone_poll(ui_t *ui, uint32_t now_ms)
             return;
         if (snapshot.state == PHONE_READY) {
             if (!ui->qr_size) {
-                ui->qr_size = pairing_qr_encode(snapshot.url, modules);
+                ui->qr_size = encode_qr(ui->language);
                 if (ui->qr_size) {
                     ui->qr = modules;
                     memcpy(ui->cert_hex, snapshot.fingerprint, sizeof(ui->cert_hex));

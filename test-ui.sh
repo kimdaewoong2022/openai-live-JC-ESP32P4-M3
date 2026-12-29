@@ -10,9 +10,9 @@ mkdir -p results/screens
 work=$(mktemp -d "${TMPDIR:-/tmp}/p4-ui.XXXXXXXX")
 trap 'rm -f "$work/ui_test" "$work"/*.ppm; rmdir "$work"' EXIT
 "${CC:-cc}" -std=gnu11 -Wall -Wextra -Werror -O1 -fsanitize=address,undefined \
-    -Ifirmware/main -Imain -Icomponents/guition_network/include \
+    -DUI_LAYOUT_TEST -Ifirmware/main -Imain -Icomponents/guition_network/include \
     -Ivendor/openai-live-esp32/components/live_esp32/include -Ivendor/qrcodegen \
-    tests/ui_test.c firmware/main/ui.c firmware/main/motion.c main/pairing_qr.c vendor/qrcodegen/qrcodegen.c \
+    tests/ui_test.c firmware/main/ui.c firmware/main/ui_text.c firmware/main/motion.c main/pairing_qr.c vendor/qrcodegen/qrcodegen.c \
     -o "$work/ui_test"
 "$work/ui_test" "$work"
 for frame in "$work"/*.ppm; do

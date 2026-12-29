@@ -45,7 +45,7 @@ export function checkLayout(raw) {
 
 async function checkImage(image, digest) {
   requireCheck(image.length > 1000000 && image.length <= SLOT && p4(image, 0) &&
-    field(image, 48) === "1.6.0" && field(image, 80) === "jc_p4_live" &&
+    field(image, 48) === "1.7.0" && field(image, 80) === "jc_p4_live" &&
     await sha(image) === digest && await sha(image.subarray(0, -32)) === hex(image.subarray(-32)),
     "펌웨어 검증에 실패했습니다. 설치 ZIP을 다시 받으세요.",
     "Firmware validation failed. Download the installer ZIP again.");

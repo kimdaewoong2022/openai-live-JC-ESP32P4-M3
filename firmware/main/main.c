@@ -33,11 +33,11 @@ static char line[1344];
 
 static void status(void)
 {
-    printf("P4 STATUS version=1 sdk=%d radio=%d ready=%d key=%d saved=%d busy=%d volume=%u button=%d psram=%u heap=%u lcd=%u touch=%u page=%u taps=%u\n",
+    printf("P4 STATUS version=1 sdk=%d radio=%d ready=%d key=%d saved=%d busy=%d volume=%u button=%d psram=%u heap=%u lcd=%u touch=%u page=%u taps=%u lang=%u\n",
            sdk_ok, radio_ok, p4_wifi_ready(), p4_live_has_key(), saved, p4_live_active(),
            volume, button_ok, (unsigned)esp_psram_get_size(),
            (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT),
-           screen_ready(),screen_touch(),screen_page(),screen_taps());
+           screen_ready(),screen_touch(),screen_page(),screen_taps(),screen_language());
 }
 
 static int digit(char c)

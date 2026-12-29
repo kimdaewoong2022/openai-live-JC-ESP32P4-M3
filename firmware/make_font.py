@@ -70,7 +70,10 @@ COVERAGE = bytes((v + 42) // 85 for v in range(256))
 
 def generate(paths):
     labels = characters(32, 126) | set("□한국어English日本語简体中文Español")
-    for source in MAIN.glob("*.[ch]"):
+    # Include the localized labels at every UI size. Voice prompts and note
+    # extraction terms never appear as controls and need no extra UI faces.
+    sources = [MAIN / name for name in ("ui.c", "ui_setup.inc", "ui_controls.inc")]
+    for source in sources:
         labels.update("".join(re.findall(r'"((?:\\.|[^"\\\n])*)"', source.read_text(encoding="utf-8"))))
 
     korean = characters(0xAC00, 0xD7A3) | characters(0x3131, 0x318E)

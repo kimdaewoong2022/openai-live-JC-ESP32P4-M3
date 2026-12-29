@@ -9,6 +9,7 @@ bool screen_touch(void);
 bool screen_busy(void);
 unsigned screen_page(void);
 unsigned screen_taps(void);
+unsigned screen_language(void);
 void screen_poll(void);
 void screen_motion_stats(void);
 void screen_perf_stats(void);

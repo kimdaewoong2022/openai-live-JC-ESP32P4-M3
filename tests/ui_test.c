@@ -1,5 +1,6 @@
 // Host-only touch regressions and previews. All test data is synthetic.
 #include "ui.h"
+#include "ui_text.h"
 #include "pairing_qr.h"
 
 #include <assert.h>
@@ -159,6 +160,20 @@ static void test_keys(void)
         }
     }
     save("api-qr");
+    for (unsigned lang=LANG_EN; lang<LANG_COUNT; ++lang) {
+        static const char *const codes[] = {"ko","en","ja","zh","es"};
+        char url[64], name[32];
+        snprintf(url,sizeof(url),"https://192.0.2.123/#0123456789abcdef0123456789abcdef.%s",codes[lang]);
+        ui.qr_size = pairing_qr_encode(url, qr);
+        assert(ui.qr_size == PAIRING_QR_SIDE);
+        ui.language = lang;
+        ui_render(&ui);
+        snprintf(name,sizeof(name),"api-qr-%s",codes[lang]);
+        save(name);
+    }
+    ui.language = LANG_KO;
+    ui.qr_size = pairing_qr_encode("https://192.0.2.123/#0123456789abcdef0123456789abcdef", qr);
+    ui_render(&ui);
     tap(350, 737);
     assert(ui.page == API_CERT);
     save("api-certificate");
@@ -474,6 +489,14 @@ static void test_languages(void)
         assert(tap(240, 189 + 110 * lang) == (i ? SET_LANGUAGE : NONE));
         assert(ui.language == lang && ui.page == LANGUAGE);
         assert(tap(240, 737) == NONE && ui.page == HOME);
+        char name[32];
+        const char *suffix = strrchr(samples[i].name, '-');
+        snprintf(name, sizeof(name), "home%s", suffix);
+        save(name);
+        assert(tap(350, 737) == NONE && ui.page == SETTINGS);
+        snprintf(name, sizeof(name), "settings%s", suffix);
+        save(name);
+        assert(tap(44, 44) == NONE && ui.page == HOME);
         assert(tap(120, 737) == NONE && ui.page == PREVIEW);
         assert(ui.captions.count == 1 && !strcmp(ui.captions.blocks[0].text, samples[i].question));
         for (int j = 0; j < 20; ++j) ui_tick(&ui, now += 250);
@@ -495,6 +518,121 @@ static void test_languages(void)
     assert(tap(240, 452) == NONE && ui.page == LANGUAGE);
     assert(tap(240, 189) == SET_LANGUAGE && ui.language == LANG_KO);
     assert(tap(44, 44) == NONE && ui.page == HOME);
+}
+
+// Check the actual baked glyph widths after alignment and size selection.
+static struct bounds { int x, end, y, size; } labels[128];
+static int label_count, errors, frames;
+static bool checking, saw_language;
+
+void check_label(const ui_t *s, int x, int y, int w, int size, const char *text)
+{
+    if (!checking || !w) return;
+    if (!strcmp(text, ui_text(s->language, TXT_CONTROL_LANGUAGE))) saw_language=true;
+    if (s->language != LANG_KO && !(s->page == LANGUAGE && !strcmp(text, "한국어"))) {
+        for (const unsigned char *p=(const unsigned char *)text; *p; ++p) {
+            if (*p >= 0xea && *p <= 0xed && p[1] && p[2]) {
+                unsigned code = ((*p & 15) << 12) | ((p[1] & 63) << 6) | (p[2] & 63);
+                assert(code < 0xac00 || code > 0xd7a3);
+            }
+        }
+    }
+    bool bad = x < 8 || x+w > SIDE-8 || y-size/2 < 0 || y+size/2 >= HEIGHT;
+    if (s->page == CHAT && !s->export_panel && y < 80 && x < 324 && x+w > 234)
+        bad = true;
+    for (int i=0; i<label_count; ++i) {
+        struct bounds b = labels[i];
+        if (abs(y-b.y) < (size+b.size)/2 && x < b.end && b.x < x+w) bad=true;
+    }
+    assert(label_count < (int)(sizeof(labels)/sizeof(labels[0])));
+    labels[label_count++] = (struct bounds){x,x+w,y,size};
+    if (bad) {
+        ++errors;
+        fprintf(stderr,"Layout lang=%u page=%d x=%d..%d y=%d %s\n",s->language,s->page,x,x+w,y,text);
+    }
+}
+
+static void check_page(page_t page)
+{
+    ui.page=page;
+    label_count=0;
+    saw_language=false;
+    ui_render(&ui);
+    if (!ui.export_panel && (page==HOME || page==SETTINGS || page==LANGUAGE))
+        assert(saw_language);
+    ++frames;
+}
+
+static void test_translations(void)
+{
+    checking=true;
+    assert(!strcmp(ui_text(LANG_COUNT,TXT_CONTROL_LANGUAGE),"대화 언어"));
+    for (unsigned lang=0; lang<LANG_COUNT; ++lang) {
+        for (int id=1; id<TXT_COUNT; ++id) assert(*ui_text(lang,id));
+        ui=(ui_t){.font=font,.orbs=art,.pixels=pixels,.touch_ok=true,.sdk=PASSED,
+                  .language=lang,.net=READY,.volume=100,.qr_seconds=180,.key_saved=true,
+                  .key_tail="1234",.ssid="Example",.wifi={.has_key=true,.saved=true,
+                  .ssid="Example",.saved_ssid="Example",.count=1,.aps={{.ssid="Example"}}}};
+        memset(ui.cert_hex,'A',64);
+        for (int p=HOME; p<=LANGUAGE; ++p) check_page(p);
+        ui.language_error=true;
+        check_page(LANGUAGE);
+        for (int net=UNSET; net<=CLOCK_ERROR; ++net) {
+            ui.net=net;
+            check_page(HOME);
+            check_page(WIFI_LIST);
+        }
+        ui.net=READY;
+        ui.wifi.has_key=ui.key_saved=false;
+        check_page(HOME);
+        check_page(API_KEYS);
+        ui.wifi.has_key=ui.key_saved=true;
+        ui.sdk=FAILED;
+        check_page(HOME);
+        ui.sdk=PASSED;
+        ui.touch_ok=false;
+        check_page(HOME);
+        ui.touch_ok=true;
+        for (int t=TONE_IDLE; t<=TONE_ERROR; ++t) {
+            ui.tone=t;
+            check_page(SETTINGS);
+        }
+        ui.wifi.scanning=true;
+        check_page(WIFI_LIST);
+        ui.wifi.scanning=false;
+        ui.wifi.scan_error=ui.key_error=true;
+        ui.wifi.count=0;
+        check_page(WIFI_LIST);
+        check_page(API_KEYS);
+        ui.key_locked=true;
+        check_page(API_KEYS);
+        ui.symbols=true;
+        check_page(WIFI_PASSWORD);
+        check_page(API_INPUT);
+        for (int state=STARTING; state<=INTERRUPTED; ++state) {
+            ui.call=state;
+            check_page(CHAT);
+        }
+        ui.retryable=true;
+        for (int id=TXT_CONTROL_IDLE_NOTICE; id<=TXT_CONTROL_CHECK_WIFI_KEY; ++id) {
+            ui.notice=ui_text(lang,id);
+            check_page(CHAT);
+        }
+        ui.notice=NULL;
+        ui.call=FINISHED;
+        ui.export_partial=true;
+        ui.export_progress=100;
+        for (int state=EXPORT_OFFLINE; state<=EXPORT_ERROR; ++state) {
+            ui.export_state=state;
+            ui.export_panel=false;
+            check_page(CHAT);
+            ui.export_panel=true;
+            check_page(CHAT);
+            check_page(SETTINGS);
+        }
+    }
+    assert(!errors);
+    printf("PASS: %d localized layouts in %d languages\n",frames,LANG_COUNT);
 }
 
 int main(int argc, char **argv)
@@ -525,6 +663,7 @@ int main(int argc, char **argv)
     save("home");
     test_chat();
     test_languages();
+    test_translations();
     puts("PASS: P4 controls, Wi-Fi, touch keyboard, pairing QR, confirmation, five caption languages, volume, mute and USB export");
     return 0;
 }

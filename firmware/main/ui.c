@@ -1,4 +1,5 @@
 #include "ui.h"
+#include "ui_text.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -103,8 +104,12 @@ static color_t blend(color_t bg, color_t fg, int a)
     return (r << 11) | (g << 5) | b;
 }
 
-// Align -1/0/1 = left/centre/right. The y coordinate is the optical centre.
-static void label(ui_t *s, int x, int y, int align, int size, color_t c, const char *text)
+static const char *tr(const ui_t *s, ui_text_id_t id)
+{
+    return ui_text(s->language, id);
+}
+
+static int text_width(const char *text, int size)
 {
     int w = 0;
     for (const char *p = text; *p;) {
@@ -112,8 +117,27 @@ static void label(ui_t *s, int x, int y, int align, int size, color_t c, const c
         if (g)
             w += g->width;
     }
+    return w;
+}
+
+// Choose from the baked faces, without rescaling bitmaps or truncating labels.
+static int fit(const char *text, int size, int available)
+{
+    while (size > 17 && text_width(text, size) > available)
+        size = size > 24 ? 24 : size > 22 ? 22 : size > 20 ? 20 : 17;
+    return size;
+}
+
+// Align -1/0/1 = left/centre/right. The y coordinate is the optical centre.
+static void label(ui_t *s, int x, int y, int align, int size, color_t c, const char *text)
+{
+    int w = text_width(text, size);
     if (align >= 0)
         x -= align ? w : w / 2;
+#ifdef UI_LAYOUT_TEST
+    extern void check_label(const ui_t *, int, int, int, int, const char *);
+    check_label(s, x, y, w, size, text);
+#endif
     int base = y + size * 36 / 100;
     while (*text) {
         const glyph_t *g = next_glyph(&text, size);
@@ -146,14 +170,22 @@ static void header(ui_t *s, const char *title)
 {
     dot(s, 46, 45, 25, TILE);
     arrow(s, 46, 45, INK);
-    label(s, 88, 44, -1, 27, INK, title);
+    int width = 364;
+    if (s->export_panel) width = 282;
+    else if (s->page == CHAT) width = 140;  // animated indicator starts at x=234
+    else if (s->page == PREVIEW) width = 252;
+    else if (s->page == WIFI_LIST) width = 210;
+    else if (s->page == API_INPUT) width = 182;
+    else if (s->page == API_CERT || s->page == API_QR) width = 274;
+    label(s, 88, 44, -1, fit(title, 27, width), INK, title);
 }
 static void button(ui_t *s, int x, int w, const char *title, bool primary, int icon)
 {
     color_t bg = primary ? accents[s->theme] : TILE;
     color_t fg = primary ? BG : INK;
     box(s, x, 700, w, 74, 22, bg);
-    int ox = x + w / 2 - 58, oy = 737;
+    int size = fit(title, 22, w - (icon ? 68 : 24));
+    int ox = x + (w - text_width(title, size)) / 2 - 8, oy = 737;
     if (icon == 1) {
         dot(s, ox, oy, 10, fg);
         dot(s, ox, oy, 8, bg);
@@ -169,11 +201,11 @@ static void button(ui_t *s, int x, int w, const char *title, bool primary, int i
         box(s, ox - 1, oy, 3, 7, 1, fg);
         dot(s, ox, oy - 5, 1, fg);
     }
-    label(s, x + w / 2 + (icon ? 18 : 0), oy - 1, 0, 22, fg, title);
+    label(s, x + w / 2 + (icon ? 22 : 0), oy - 1, 0, size, fg, title);
 }
 
-static const char *const net_label[] = {
-    "설정 필요", "연결 중", "시간 동기화", "연결됨", "연결 오류", "시간 오류"
+static const ui_text_id_t net_label[] = {
+    TXT_SETUP_NET_UNSET, TXT_SETUP_NET_CONNECTING, TXT_SETUP_NET_SYNCING, TXT_SETUP_NET_READY, TXT_SETUP_NET_ERROR, TXT_SETUP_CLOCK_ERROR
 };
 
 static void signal_bars(ui_t *s, int x, int y, int rssi)
@@ -227,16 +259,16 @@ static bool available(const ui_t *s)
 static const char *key_status(const ui_t *s)
 {
     if (s->wifi.key_busy)
-        return "처리 중";
+        return tr(s, TXT_SETUP_BUSY);
     if (s->key_locked)
-        return "저장 잠김";
+        return tr(s, TXT_SETUP_KEY_LOCKED);
     if (s->wifi.key_unreadable && !s->wifi.has_key)
-        return "키 복원 실패";
+        return tr(s, TXT_SETUP_KEY_UNREADABLE);
     if (s->key_error)
-        return "등록 확인 필요";
+        return tr(s, TXT_SETUP_KEY_ERROR);
     if (s->key_saved)
-        return "암호화 저장됨";
-    return s->wifi.has_key ? "임시 사용 중" : "미등록";
+        return tr(s, TXT_SETUP_KEY_SAVED);
+    return s->wifi.has_key ? tr(s, TXT_SETUP_KEY_TEMPORARY) : tr(s, TXT_SETUP_KEY_MISSING);
 }
 
 static void lock_icon(ui_t *s, int x, int y, color_t fg, color_t bg)
@@ -253,44 +285,44 @@ enum { AP_ROWS = 7, AP_TOP = 190, AP_HEIGHT = 70 };
 static void wifi_button(ui_t *s, int x, int y, int width, const char *text, color_t fg)
 {
     box(s, x, y - 25, width, 50, 16, TILE);
-    label(s, x + width / 2, y - 1, 0, 20, fg, text);
+    label(s, x + width / 2, y - 1, 0, fit(text, 20, width - 12), fg, text);
 }
 
 static void wifi_list(ui_t *s)
 {
     const guition_wifi_t *w = &s->wifi;
     color_t accent = accents[s->theme];
-    header(s, "Wi-Fi 설정");
-    wifi_button(s, 314, 45, 142, w->scanning ? "검색 중" : "다시 검색", w->scanning ? MUTED : accent);
+    header(s, tr(s, TXT_SETUP_WIFI_SETTINGS));
+    wifi_button(s, 314, 45, 142, w->scanning ? tr(s, TXT_SETUP_WIFI_SCANNING) : tr(s, TXT_SETUP_WIFI_RESCAN), w->scanning ? MUTED : accent);
 
     if (*w->ssid) {
         ssid_label(s, 28, 98, *w->saved_ssid ? 300 : 420, w->ssid, false);
-        const char *status = w->save_error ? "저장 오류  ·  다시 시도해 주세요"
-                             : s->net == READY && w->saved ? "연결됨  ·  자동 연결 켜짐"
-                             : s->net == SYNCING ? "Wi-Fi 연결됨  ·  시간 동기화 중"
-                             : s->net == CLOCK_ERROR ? "Wi-Fi 연결됨  ·  시간 동기화 실패"
-                             : s->net == OFFLINE ? "연결 실패  ·  눌러서 다시 시도"
-                                                : net_label[s->net];
+        const char *status = w->save_error ? tr(s, TXT_SETUP_WIFI_SAVE_ERROR)
+                             : s->net == READY && w->saved ? tr(s, TXT_SETUP_WIFI_AUTO_ON)
+                             : s->net == SYNCING ? tr(s, TXT_SETUP_WIFI_SYNCING)
+                             : s->net == CLOCK_ERROR ? tr(s, TXT_SETUP_WIFI_SYNC_ERROR)
+                             : s->net == OFFLINE ? tr(s, TXT_SETUP_WIFI_RETRY)
+                                                : tr(s, net_label[s->net]);
         label(s, 28, 136, -1, 17,
               w->save_error || s->net == OFFLINE || s->net == CLOCK_ERROR ? ERROR : accent, status);
     } else {
-        label(s, 28, 100, -1, 22, INK, "연결할 Wi-Fi를 선택하세요");
+        label(s, 28, 100, -1, 22, INK, tr(s, TXT_SETUP_WIFI_SELECT));
         label(s, 28, 136, -1, 17, w->save_error ? ERROR : MUTED,
-              w->save_error ? "저장 오류  ·  다시 시도해 주세요" : "2.4 GHz  ·  WPA2 / WPA3");
+              w->save_error ? tr(s, TXT_SETUP_WIFI_SAVE_ERROR) : "2.4 GHz  ·  WPA2 / WPA3");
     }
     if (*w->saved_ssid)
-        wifi_button(s, 338, 119, 118, "저장 삭제", INK);
+        wifi_button(s, 338, 119, 118, tr(s, TXT_SETUP_WIFI_FORGET), INK);
 
     if (w->scanning || s->wifi_request_error || w->scan_error || !w->count) {
         bool error = s->wifi_request_error || w->scan_error;
-        const char *message = s->wifi_request_error ? "요청을 처리할 수 없어요"
-                              : w->scanning         ? "주변 Wi-Fi를 찾고 있어요"
-                              : w->scan_error       ? "검색하지 못했어요"
-                                                    : "연결할 Wi-Fi가 없어요";
+        const char *message = s->wifi_request_error ? tr(s, TXT_SETUP_WIFI_REQUEST_FAILED)
+                              : w->scanning         ? tr(s, TXT_SETUP_WIFI_SEARCHING)
+                              : w->scan_error       ? tr(s, TXT_SETUP_WIFI_SCAN_FAILED)
+                                                    : tr(s, TXT_SETUP_WIFI_NONE);
         box(s, 24, AP_TOP, 432, AP_ROWS * AP_HEIGHT, 18, RGB(0x111b2b));
         label(s, 240, 385, 0, 22, error ? ERROR : INK, message);
         label(s, 240, 430, 0, 17, MUTED,
-              error ? "잠시 후 다시 검색해 주세요" : "2.4 GHz WPA2 / WPA3 네트워크만 표시됩니다");
+              error ? tr(s, TXT_SETUP_WIFI_SCAN_LATER) : tr(s, TXT_SETUP_WIFI_SUPPORTED));
         return;
     }
     unsigned pages = (w->count + AP_ROWS - 1) / AP_ROWS;
@@ -306,31 +338,31 @@ static void wifi_list(ui_t *s)
             box(s, 42, y - AP_HEIGHT / 2, 396, 1, 0, EDGE);
         signal_bars(s, 42, y, ap->rssi);
         bool saved = strcmp(ap->ssid, w->saved_ssid) == 0;
-        ssid_label(s, 84, y - 1, saved ? 268 : 326, ap->ssid, false);
+        ssid_label(s, 84, y - 1, saved ? 234 : 326, ap->ssid, false);
         if (saved)
-            label(s, 411, y, 1, 17, accent, "저장됨");
+            label(s, 411, y, 1, 17, accent, tr(s, TXT_SETUP_WIFI_SAVED));
         chevron(s, 432, y);
     }
     char page[40];
     if (pages > 1) {
-        wifi_button(s, 24, 737, 118, "이전", s->wifi_page ? INK : MUTED);
-        wifi_button(s, 338, 737, 118, "다음", s->wifi_page + 1 < pages ? INK : MUTED);
+        wifi_button(s, 24, 737, 118, tr(s, TXT_SETUP_PREVIOUS), s->wifi_page ? INK : MUTED);
+        wifi_button(s, 338, 737, 118, tr(s, TXT_SETUP_NEXT), s->wifi_page + 1 < pages ? INK : MUTED);
         snprintf(page, sizeof(page), "%u / %u", s->wifi_page + 1, pages);
         label(s, 240, 737, 0, 20, MUTED, page);
     } else {
-        label(s, 240, 737, 0, 17, MUTED, "연결되면 다음부터 자동으로 연결됩니다");
+        label(s, 240, 737, 0, 17, MUTED, tr(s, TXT_SETUP_WIFI_AUTO_HINT));
     }
 }
 
 static void wifi_forget(ui_t *s)
 {
-    header(s, "Wi-Fi 저장 삭제");
+    header(s, tr(s, TXT_SETUP_WIFI_FORGET_TITLE));
     ssid_label(s, 28, 288, 424, s->ssid, true);
-    label(s, 28, 366, -1, 22, INK, "저장된 Wi-Fi 정보를 삭제할까요?");
-    label(s, 28, 416, -1, 20, MUTED, "현재 연결을 끊고 자동 연결을 해제합니다.");
-    label(s, 28, 454, -1, 20, MUTED, "다시 연결하려면 비밀번호가 필요합니다.");
-    button(s, 24, 210, "취소", false, 0);
-    button(s, 246, 210, "삭제", true, 0);
+    label(s, 28, 366, -1, 22, INK, tr(s, TXT_SETUP_WIFI_FORGET_PROMPT));
+    label(s, 28, 416, -1, 20, MUTED, tr(s, TXT_SETUP_WIFI_DISCONNECT));
+    label(s, 28, 454, -1, 20, MUTED, tr(s, TXT_SETUP_WIFI_PASSWORD_NEEDED));
+    button(s, 24, 210, tr(s, TXT_SETUP_CANCEL), false, 0);
+    button(s, 246, 210, tr(s, TXT_SETUP_DELETE), true, 0);
 }
 
 static bool phone_available(const ui_t *s)
@@ -363,7 +395,7 @@ static void key_method(ui_t *s, int y, const char *title, const char *hint, bool
 
 static void api_keys(ui_t *s)
 {
-    header(s, "OpenAI API 키");
+    header(s, tr(s, TXT_SETUP_OPENAI_KEY));
     color_t accent = accents[s->theme];
     color_t status_color = s->key_locked || s->key_error ? ERROR : s->key_saved ? accent : MUTED;
     box(s, 24, 86, 432, 96, 18, RGB(0x111b2b));
@@ -374,53 +406,53 @@ static void api_keys(ui_t *s)
             dot(s, 307 + 10 * i, 115, 3, MUTED);
         label(s, 435, 114, 1, 20, INK, s->key_tail);
     }
-    const char *hint = s->wifi.key_busy ? "잠시만 기다려 주세요"
-                       : s->key_locked ? "기기에 암호화 키를 먼저 설정하세요"
-                       : s->wifi.key_unreadable && !s->wifi.has_key ? "저장된 키를 삭제하고 다시 등록하세요"
-                       : s->key_error ? "등록 시간을 넘겼거나 작업이 실패했어요"
-                       : s->key_saved ? "다시 켜면 저장된 키를 자동으로 불러옵니다"
-                       : s->wifi.has_key ? "현재 키는 전원을 끄면 지워집니다"
-                                         : "키를 등록하면 이 기기에 암호화해 저장합니다";
+    const char *hint = s->wifi.key_busy ? tr(s, TXT_SETUP_WAIT)
+                       : s->key_locked ? tr(s, TXT_SETUP_KEY_NEEDS_ENCRYPTION)
+                       : s->wifi.key_unreadable && !s->wifi.has_key ? tr(s, TXT_SETUP_KEY_REENTER)
+                       : s->key_error ? tr(s, TXT_SETUP_KEY_TIMEOUT)
+                       : s->key_saved ? tr(s, TXT_SETUP_KEY_AUTO_LOAD)
+                       : s->wifi.has_key ? tr(s, TXT_SETUP_KEY_POWER_OFF)
+                                         : tr(s, TXT_SETUP_KEY_ENCRYPT_HINT);
     label(s, 43, 152, -1, 17, MUTED, hint);
-    label(s, 28, 232, -1, 20, MUTED, "등록 방법");
-    key_method(s, 270, s->key_saved ? "휴대폰으로 키 변경" : "휴대폰으로 등록",
-               phone_available(s) ? "QR 코드를 스캔하고 키를 붙여넣으세요"
-               : s->wifi.key_busy ? "처리 중" : s->key_locked ? "암호화 설정 필요"
-                                                             : "먼저 Wi-Fi에 연결하세요",
+    label(s, 28, 232, -1, 20, MUTED, tr(s, TXT_SETUP_KEY_METHOD));
+    key_method(s, 270, s->key_saved ? tr(s, TXT_SETUP_KEY_CHANGE_PHONE) : tr(s, TXT_SETUP_KEY_ADD_PHONE),
+               phone_available(s) ? tr(s, TXT_SETUP_KEY_SCAN_PASTE)
+               : s->wifi.key_busy ? tr(s, TXT_SETUP_BUSY) : s->key_locked ? tr(s, TXT_SETUP_ENCRYPTION_REQUIRED)
+                                                             : tr(s, TXT_SETUP_WIFI_FIRST),
                phone_available(s), true);
-    key_method(s, 380, "직접 입력", "기기의 터치 키보드로 입력하세요",
+    key_method(s, 380, tr(s, TXT_SETUP_KEY_MANUAL), tr(s, TXT_SETUP_KEY_KEYBOARD_HINT),
                !s->key_locked && !s->wifi.key_busy, false);
-    label(s, 28, 530, -1, 20, INK, "휴대폰과 보드를 같은 Wi-Fi에 연결하세요.");
-    label(s, 28, 572, -1, 17, MUTED, "QR 코드에는 API 키가 포함되지 않습니다.");
+    label(s, 28, 530, -1, 20, INK, tr(s, TXT_SETUP_KEY_SAME_WIFI));
+    label(s, 28, 572, -1, 17, MUTED, tr(s, TXT_SETUP_QR_NO_KEY));
     if (!s->key_saved && s->wifi.has_key && !s->key_locked && !s->wifi.key_busy) {
-        button(s, 24, 210, "암호화 저장", true, 0);
-        button(s, 246, 210, "키 삭제", false, 0);
+        button(s, 24, 210, tr(s, TXT_SETUP_ENCRYPT_SAVE), true, 0);
+        button(s, 246, 210, tr(s, TXT_SETUP_KEY_DELETE), false, 0);
     } else if (s->key_saved || s->wifi.key_unreadable) {
         box(s, 24, 700, 432, 74, 18, TILE);
         label(s, 240, 737, 0, 20, s->key_locked || s->wifi.key_busy ? MUTED : ERROR,
-              "이 기기에서 키 삭제");
+              tr(s, TXT_SETUP_KEY_DELETE_LOCAL));
     } else {
-        label(s, 240, 737, 0, 17, MUTED, "대화 시작 시 API 사용료가 발생할 수 있어요");
+        label(s, 240, 737, 0, 17, MUTED, tr(s, TXT_SETUP_API_FEES));
     }
 }
 
 static void api_qr(ui_t *s)
 {
     bool certificate = s->page == API_CERT;
-    header(s, certificate ? "인증서 지문" : "휴대폰 등록");
+    header(s, certificate ? tr(s, TXT_SETUP_CERT_FINGERPRINT) : tr(s, TXT_SETUP_PHONE_TITLE));
     char countdown[16];
     snprintf(countdown, sizeof(countdown), "%02u:%02u", s->qr_seconds / 60, s->qr_seconds % 60);
     label(s, 448, 44, 1, 22, s->qr_seconds < 30 ? ERROR : accents[s->theme], countdown);
     if (certificate) {
-        label(s, 240, 204, 0, 20, INK, "휴대폰의 인증서에서 SHA-256 지문을 비교하세요");
+        label(s, 240, 204, 0, 20, INK, tr(s, TXT_SETUP_CERT_COMPARE));
         box(s, 24, 260, 432, 206, 18, TILE);
         for (int i = 0; i < 16; ++i) {
             char group[5] = {0};
             memcpy(group, s->cert_hex + i * 4, 4);
             label(s, 90 + (i % 4) * 100, 288 + (i / 4) * 48, 0, 22, INK, group);
         }
-        label(s, 240, 525, 0, 17, ERROR, "지문이 다르거나 확인할 수 없다면");
-        label(s, 240, 565, 0, 17, MUTED, "등록을 취소하고 기기에서 직접 입력하세요");
+        label(s, 240, 525, 0, 17, ERROR, tr(s, TXT_SETUP_CERT_MISMATCH));
+        label(s, 240, 565, 0, 17, MUTED, tr(s, TXT_SETUP_CERT_CANCEL));
     } else if (s->qr && s->qr_size >= 21 && s->qr_size <= 57) {
         // A full four-module white quiet zone, with no scaling interpolation.
         int scale = 400 / (s->qr_size + 8);
@@ -431,53 +463,53 @@ static void api_qr(ui_t *s)
             for (int x = 0; x < s->qr_size; ++x)
                 if (s->qr[y * s->qr_size + x])
                     box(s, x0 + (x + 4) * scale, y0 + (y + 4) * scale, scale, scale, 0, 0);
-        label(s, 240, 599, 0, 17, MUTED, "같은 Wi-Fi에서 스캔 후 인증서 지문을 확인하세요");
+        label(s, 240, 599, 0, 17, MUTED, tr(s, TXT_SETUP_QR_VERIFY));
     } else {
-        label(s, 240, 349, 0, 22, MUTED, "등록용 QR 코드를 준비하고 있어요");
+        label(s, 240, 349, 0, 22, MUTED, tr(s, TXT_SETUP_QR_PREPARING));
     }
-    button(s, 24, 210, "취소", false, 0);
+    button(s, 24, 210, tr(s, TXT_SETUP_CANCEL), false, 0);
     if (s->qr)
-        button(s, 246, 210, certificate ? "QR 코드" : "인증서 지문", true, 0);
+        button(s, 246, 210, certificate ? tr(s, TXT_SETUP_QR_CODE) : tr(s, TXT_SETUP_CERT_FINGERPRINT), true, 0);
 }
 
 static void api_confirm(ui_t *s)
 {
     bool deleting = s->page == API_DELETE;
-    header(s, deleting ? "API 키 삭제" : "API 키 확인");
-    label(s, 28, 260, -1, 24, INK, deleting ? "이 기기에서 키를 삭제할까요?"
-          : s->from_phone ? "휴대폰에서 보낸 키가 맞나요?" : "입력한 키가 맞나요?");
+    header(s, deleting ? tr(s, TXT_SETUP_API_DELETE) : tr(s, TXT_SETUP_API_CONFIRM));
+    label(s, 28, 260, -1, 24, INK, deleting ? tr(s, TXT_SETUP_API_DELETE_PROMPT)
+          : s->from_phone ? tr(s, TXT_SETUP_API_PHONE_PROMPT) : tr(s, TXT_SETUP_API_INPUT_PROMPT));
     box(s, 24, 298, 432, 74, 16, TILE);
-    label(s, 44, 334, -1, 20, MUTED, "마지막 4자");
+    label(s, 44, 334, -1, 20, MUTED, tr(s, TXT_SETUP_KEY_LAST_FOUR));
     if (!deleting) {
-        char length[24];
+        char length[48];
         size_t n = strlen(s->key_input);
-        snprintf(length, sizeof(length), "총 %u자", (unsigned)n);
+        snprintf(length, sizeof(length), tr(s, TXT_SETUP_KEY_LENGTH), (unsigned)n);
         label(s, 434, 334, 1, 17, MUTED, length);
     }
     size_t n = strlen(s->key_input);
     const char *tail = deleting ? s->key_tail : n >= 4 ? s->key_input + n - 4 : "";
     label(s, 240, 334, 0, 27, accents[s->theme], *tail ? tail : "----");
-    label(s, 28, 413, -1, 20, INK, deleting ? "이 기기에서 다시 대화하려면 키가 필요합니다."
-          : s->wifi.has_key ? "현재 키를 새 키로 교체해 암호화 저장합니다."
-                            : "이 기기에 키를 암호화해 저장합니다.");
-    label(s, 28, 454, -1, 17, MUTED, deleting ? "OpenAI 계정의 키는 유지됩니다."
-          : s->from_phone ? "직접 보내지 않았다면 취소하세요."
-                          : "키의 사용 권한은 대화를 시작할 때 확인합니다.");
-    button(s, 24, 210, deleting || s->from_phone ? "취소" : "수정", false, 0);
-    button(s, 246, 210, deleting ? "삭제" : s->wifi.has_key ? "교체 저장" : "저장", true, 0);
+    label(s, 28, 413, -1, 20, INK, deleting ? tr(s, TXT_SETUP_KEY_REQUIRED)
+          : s->wifi.has_key ? tr(s, TXT_SETUP_KEY_REPLACE_HINT)
+                            : tr(s, TXT_SETUP_KEY_SAVE_HINT));
+    label(s, 28, 454, -1, 17, MUTED, deleting ? tr(s, TXT_SETUP_KEY_ACCOUNT_UNCHANGED)
+          : s->from_phone ? tr(s, TXT_SETUP_KEY_UNSOLICITED)
+                          : tr(s, TXT_SETUP_KEY_PERMISSION_CHECK));
+    button(s, 24, 210, deleting || s->from_phone ? tr(s, TXT_SETUP_CANCEL) : tr(s, TXT_SETUP_EDIT), false, 0);
+    button(s, 246, 210, deleting ? tr(s, TXT_SETUP_DELETE) : s->wifi.has_key ? tr(s, TXT_SETUP_REPLACE_SAVE) : tr(s, TXT_SETUP_SAVE), true, 0);
 }
 
 static void api_storage(ui_t *s)
 {
-    header(s, "암호화 저장");
-    label(s, 28, 256, -1, 24, INK, "저장 전에 확인해 주세요");
+    header(s, tr(s, TXT_SETUP_ENCRYPT_SAVE));
+    label(s, 28, 256, -1, 24, INK, tr(s, TXT_SETUP_REVIEW_SAVE));
     box(s, 24, 292, 432, 139, 18, TILE);
-    label(s, 44, 324, -1, 20, INK, "이 보드는 암호화 키도 플래시에 보관합니다.");
-    label(s, 44, 367, -1, 20, ERROR, "플래시 전체를 복사한 사람은");
-    label(s, 44, 400, -1, 20, ERROR, "API 키를 복호화할 수 있습니다.");
-    label(s, 28, 470, -1, 17, MUTED, "기기와 전체 백업 파일을 안전하게 보관하세요.");
-    button(s, 24, 210, "취소", false, 0);
-    button(s, 246, 210, "동의 후 저장", true, 0);
+    label(s, 44, 324, -1, 20, INK, tr(s, TXT_SETUP_FLASH_KEY));
+    label(s, 44, 367, -1, 20, ERROR, tr(s, TXT_SETUP_FLASH_COPY));
+    label(s, 44, 400, -1, 20, ERROR, tr(s, TXT_SETUP_FLASH_DECRYPT));
+    label(s, 28, 470, -1, 17, MUTED, tr(s, TXT_SETUP_BACKUP_WARNING));
+    button(s, 24, 210, tr(s, TXT_SETUP_CANCEL), false, 0);
+    button(s, 246, 210, tr(s, TXT_SETUP_AGREE_SAVE), true, 0);
 }
 
 static bool can_submit(const ui_t *s)
@@ -502,7 +534,7 @@ static void api_field(ui_t *s)
     color_t accent = accents[s->theme];
     box(s, 16, 166, 448, 58, 15, TILE);
     if (n == 0) {
-        label(s, 32, 194, -1, 20, MUTED, "OpenAI API 키 입력");
+        label(s, 32, 194, -1, 20, MUTED, tr(s, TXT_SETUP_KEY_PLACEHOLDER));
     } else {
         // Fixed cells make the cursor and visible window stable when masked.
         if (start > 0)
@@ -521,11 +553,11 @@ static void api_field(ui_t *s)
         box(s, 35 + (s->key_pos - start) * step, 181, 2, 27, 1, accent);
     }
     box(s, 365, 180, 1, 30, 0, EDGE);
-    label(s, 414, 194, 0, 20, accent, s->reveal ? "숨기기" : "보기");
+    label(s, 414, 194, 0, 20, accent, s->reveal ? tr(s, TXT_SETUP_HIDE) : tr(s, TXT_SETUP_SHOW));
     box(s, 16, 225, 448, 36, 0, BG);
-    char hint[64], count[20];
-    snprintf(hint, sizeof(hint), "커서 위치 %d  ·  화살표로 이동", s->key_pos);
-    label(s, 21, 242, -1, 17, MUTED, n < 16 ? "공백 없이 16자 이상 입력하세요" : hint);
+    char hint[96], count[20];
+    snprintf(hint, sizeof(hint), tr(s, TXT_SETUP_CURSOR), s->key_pos);
+    label(s, 21, 242, -1, 17, MUTED, n < 16 ? tr(s, TXT_SETUP_KEY_MIN_LENGTH) : hint);
     snprintf(count, sizeof(count), "%d / 511", n);
     label(s, 460, 242, 1, 17, can_submit(s) ? accent : MUTED, count);
     damage(s, 166, 261);
@@ -542,7 +574,7 @@ static void keyboard_field(ui_t *s)
     bool reuse = !n && can_submit(s);
     box(s, 16, 166, 448, 58, 15, TILE);
     if (!n) {
-        label(s, 32, 194, -1, 20, MUTED, reuse ? "저장된 비밀번호 사용" : "Wi-Fi 비밀번호 입력");
+        label(s, 32, 194, -1, 20, MUTED, reuse ? tr(s, TXT_SETUP_WIFI_REUSE) : tr(s, TXT_SETUP_WIFI_PLACEHOLDER));
     } else {
         int x = 32;
         if (s->reveal) {
@@ -565,14 +597,14 @@ static void keyboard_field(ui_t *s)
         box(s, x + 2, 183, 2, 24, 1, accent);
     }
     box(s, 365, 180, 1, 30, 0, EDGE);
-    label(s, 414, 194, 0, 20, accent, s->reveal ? "숨기기" : "보기");
+    label(s, 414, 194, 0, 20, accent, s->reveal ? tr(s, TXT_SETUP_HIDE) : tr(s, TXT_SETUP_SHOW));
 
     box(s, 16, 225, 448, 36, 0, BG);
     bool invalid = n == 64 && !can_submit(s);
-    const char *hint = invalid ? "64자는 0~9, A~F, a~f만 가능해요"
-                       : reuse ? "비밀번호를 바꾸려면 새로 입력하세요"
-                       : n < 8 ? "8자 이상  ·  연결되면 자동으로 저장됩니다"
-                               : "연결되면 자동으로 저장됩니다";
+    const char *hint = invalid ? tr(s, TXT_SETUP_WIFI_HEX_ONLY)
+                       : reuse ? tr(s, TXT_SETUP_WIFI_CHANGE_PASSWORD)
+                       : n < 8 ? tr(s, TXT_SETUP_WIFI_MIN_LENGTH)
+                               : tr(s, TXT_SETUP_WIFI_AUTO_SAVE);
     label(s, 21, 242, -1, 17, invalid ? ERROR : MUTED, hint);
     char count[16];
     snprintf(count, sizeof(count), "%d / 64", n);
@@ -622,16 +654,16 @@ static void draw_key(ui_t *s, int row, keyboard_key_t k)
     const char *title = letter;
     int size = 24;
     if (k.code == CONNECT) {
-        title = s->page == API_INPUT ? "다음" : "연결";
+        title = s->page == API_INPUT ? tr(s, TXT_SETUP_NEXT) : tr(s, TXT_SETUP_CONNECT);
         size = 22;
         bg = can_submit(s) ? accents[s->theme] : EDGE;
         fg = can_submit(s) ? BG : MUTED;
     } else if (k.code == ' ' || k.code >= SHIFT) {
         bg = EDGE;
         size = k.code == SHIFT ? 17 : 20;
-        title = k.code == ERASE ? "지움" : k.code == SHIFT ? "대문자"
+        title = k.code == ERASE ? tr(s, TXT_SETUP_ERASE) : k.code == SHIFT ? tr(s, TXT_SETUP_SHIFT)
                 : k.code == SYMBOLS ? (s->symbols ? "ABC" : "!#+")
-                : k.code == PREV_CHAR ? "←" : k.code == NEXT_CHAR ? "→" : "공백";
+                : k.code == PREV_CHAR ? "←" : k.code == NEXT_CHAR ? "→" : tr(s, TXT_SETUP_SPACE);
     }
     if ((k.code == SHIFT && s->uppercase) ||
         (k.code == s->pressed_key && (k.code != CONNECT || can_submit(s)))) {
@@ -639,6 +671,7 @@ static void draw_key(ui_t *s, int row, keyboard_key_t k)
         fg = BG;
     }
     box(s, k.x + 2, y + 3, k.width - 4, KEY_HEIGHT - 6, 11, bg);
+    if (k.code >= SHIFT) size = fit(title, size, k.width - 10);
     label(s, k.x + k.width / 2, y + KEY_HEIGHT / 2 - 1, 0, size, fg, title);
     damage(s, y, y + KEY_HEIGHT);
 }
@@ -676,14 +709,14 @@ static void keyboard(ui_t *s, int only)
 static void keyboard_page(ui_t *s)
 {
     if (s->page == API_INPUT) {
-        header(s, "API 키 입력");
-        wifi_button(s, 285, 45, 82, "처음", INK);
-        wifi_button(s, 376, 45, 82, "끝", INK);
+        header(s, tr(s, TXT_SETUP_KEY_INPUT));
+        wifi_button(s, 285, 45, 82, tr(s, TXT_SETUP_CURSOR_START), INK);
+        wifi_button(s, 376, 45, 82, tr(s, TXT_SETUP_CURSOR_END), INK);
     } else {
         header(s, "");
         ssid_label(s, 84, 44, 384, s->ssid, true);
     }
-    label(s, 22, 123, -1, 20, INK, s->page == API_INPUT ? "OpenAI API 키" : "Wi-Fi 비밀번호");
+    label(s, 22, 123, -1, 20, INK, s->page == API_INPUT ? tr(s, TXT_SETUP_OPENAI_KEY) : tr(s, TXT_SETUP_WIFI_PASSWORD));
     keyboard_field(s);
     keyboard(s, 0);
 }
@@ -691,35 +724,37 @@ static void keyboard_page(ui_t *s)
 
 // The first phrase is the user's question. The rest play as streamed captions.
 typedef struct {
-    const char *code, *name, *description, *user, *assistant;
+    const char *code, *name;
+    ui_text_id_t description;
+    const char *user, *assistant;
     const char *example[17];
 } language_ui_t;
 
 static const language_ui_t languages[LANG_COUNT] = {
-    [LANG_KO] = {"KO", "한국어", "기본 언어", "나", "AI", {
+    [LANG_KO] = {"KO", "한국어", TXT_CONTROL_KOREAN, "나", "AI", {
         "노을은 왜 붉게 보이나요?",
         "해가 ", "질 때는 ", "햇빛이 ", "대기를 ", "더 길게 ", "통과해요. ",
         "그동안 ", "파란빛은 ", "여러 방향으로 ", "흩어지고, ", "붉은빛이 ",
         "우리 눈에 ", "더 많이 ", "도달하기 ", "때문이에요."
     }},
-    [LANG_EN] = {"EN", "English", "영어", "Me", "AI", {
+    [LANG_EN] = {"EN", "English", TXT_CONTROL_ENGLISH, "Me", "AI", {
         "Why do sunsets look red?",
         "At sunset, ", "sunlight ", "travels ", "through ", "more of ", "the atmosphere. ",
         "Blue light ", "scatters ", "in all ", "directions, ", "so more ", "red light ",
         "reaches ", "our eyes."
     }},
-    [LANG_JA] = {"JA", "日本語", "일본어", "私", "AI", {
+    [LANG_JA] = {"JA", "日本語", TXT_CONTROL_JAPANESE, "私", "AI", {
         "夕日はなぜ赤く見えるの？",
         "夕方は、", "太陽の光が", "空気の中を", "長く", "通ります。", "青い光は",
         "いろいろな", "方向に", "散って、", "赤い光が", "私たちの", "目に",
         "届くからです。"
     }},
-    [LANG_ZH] = {"ZH", "简体中文", "중국어 · 간체", "我", "AI", {
+    [LANG_ZH] = {"ZH", "简体中文", TXT_CONTROL_CHINESE, "我", "AI", {
         "为什么夕阳看起来是红色的？",
         "日落时，", "阳光", "要穿过", "更厚的", "大气层。", "蓝光", "大多", "散向",
         "四周，", "所以", "到达", "我们眼睛的", "红光", "占比", "更高。"
     }},
-    [LANG_ES] = {"ES", "Español", "스페인어", "Yo", "IA", {
+    [LANG_ES] = {"ES", "Español", TXT_CONTROL_SPANISH, "Yo", "IA", {
         "¿Por qué se ve rojo el cielo al atardecer?",
         "Al atardecer, ", "la luz ", "del sol ", "recorre ", "más distancia ", "en la ",
         "atmósfera. ", "La luz azul ", "se dispersa ", "en todas ", "direcciones ",
@@ -1183,17 +1218,17 @@ static void language_link(ui_t *s, int y)
     box(s, 52, y - 14, 15, 29, 7, a);
     box(s, 54, y - 12, 11, 25, 5, TILE);
     box(s, 46, y - 1, 27, 2, 1, a);
-    label(s, 94, y - 1, -1, 22, INK, "대화 언어");
+    label(s, 94, y - 1, -1, 22, INK, tr(s, TXT_CONTROL_LANGUAGE));
     label(s, 408, y - 1, 1, 20, a, language_ui(s)->name);
     chevron(s, 431, y);
 }
 
 static void language_page(ui_t *s)
 {
-    header(s, "대화 언어");
+    header(s, tr(s, TXT_CONTROL_LANGUAGE));
     label(s, 28, 104, -1, 20, s->language_error ? ERROR : MUTED,
-          s->language_error ? "언어 저장 실패 · 다시 선택해 주세요" :
-                              "다음 대화의 음성과 자막에 적용돼요");
+          s->language_error ? tr(s, TXT_CONTROL_LANGUAGE_FAILED) :
+                              tr(s, TXT_CONTROL_LANGUAGE_HINT));
     color_t a = accents[s->theme];
     for (int i = 0; i < LANG_COUNT; ++i) {
         const language_ui_t *lang = &languages[i];
@@ -1205,14 +1240,14 @@ static void language_page(ui_t *s)
         box(s, 44, y + 24, 52, 50, 15, selected ? a : EDGE);
         label(s, 70, y + 48, 0, 20, selected ? BG : MUTED, lang->code);
         label(s, 118, y + 31, -1, 24, INK, lang->name);
-        label(s, 118, y + 67, -1, 17, selected ? a : MUTED, lang->description);
+        label(s, 118, y + 67, -1, 17, selected ? a : MUTED, tr(s, lang->description));
         if (selected) {
             dot(s, 416, y + 49, 15, a);
             line(s, 409, y + 49, 414, y + 54, 1, BG);
             line(s, 414, y + 54, 423, y + 44, 1, BG);
         }
     }
-    button(s, 24, 432, "완료", true, 0);
+    button(s, 24, 432, tr(s, TXT_CONTROL_DONE), true, 0);
 }
 
 static void home(ui_t *s)
@@ -1224,73 +1259,76 @@ static void home(ui_t *s)
     color_t state=s->net==READY ? accent : s->net==OFFLINE || s->net==CLOCK_ERROR ? ERROR : MUTED;
     box(s,317,22,139,48,24,TILE);
     dot(s,338,46,5,state);
-    label(s,400,44,0,17,state,net_label[s->net]);
+    label(s,400,44,0,17,state,tr(s, net_label[s->net]));
     const uint16_t *art=s->orbs + 340*246*s->theme;
     for(int y=0;y<307;y++) {
         const uint16_t *row=art+340*(y*4/5);
         for(int x=0;x<425;x++) s->pixels[(y+79)*SIDE+x+27]=row[x*4/5];
     }
     ui_motion_prime(s,232);
-    const char *hint=!s->touch_ok ? "터치 연결을 확인해 주세요"
-        : s->sdk==FAILED ? "음성 서비스를 시작하지 못했어요"
-        : s->net==UNSET || s->net==OFFLINE ? "먼저 Wi-Fi에 연결해 주세요"
-        : s->net!=READY ? "네트워크 연결을 준비하고 있어요"
-        : !s->wifi.has_key ? "휴대폰이나 화면에서 API 키를 등록하세요"
-        : "음성 대화 준비 중";
-    label(s,240,393,0,available(s)?30:22,INK,available(s)?"무엇이든 물어보세요":hint);
+    const char *hint=!s->touch_ok ? tr(s, TXT_CONTROL_CHECK_TOUCH)
+        : s->sdk==FAILED ? tr(s, TXT_CONTROL_VOICE_FAILED)
+        : s->net==UNSET || s->net==OFFLINE ? tr(s, TXT_CONTROL_WIFI_FIRST)
+        : s->net!=READY ? tr(s, TXT_CONTROL_NETWORK_STARTING)
+        : !s->wifi.has_key ? tr(s, TXT_CONTROL_ADD_KEY_HINT)
+        : tr(s, TXT_CONTROL_VOICE_STARTING);
+    label(s,240,393,0,available(s)?30:22,INK,available(s)?tr(s, TXT_CONTROL_ASK_ANYTHING):hint);
     language_link(s, LANGUAGE_HOME_Y);
     volume_bar(s,530);
     box(s,24,600,432,84,26,accent);
     if(available(s)){
-        box(s,162,621,17,27,8,BG);
-        for(int i=-1;i<=1;i+=2) line(s,170+14*i,637,170+14*i,645,1,BG);
-        line(s,156,645,164,653,1,BG);
-        line(s,184,645,176,653,1,BG);
-        line(s,164,653,176,653,1,BG);
-        line(s,170,653,170,660,1,BG);
-        line(s,164,660,176,660,1,BG);
-        label(s,261,640,0,27,BG,"대화 시작");
-    } else label(s,240,640,0,27,BG,s->net!=READY?"Wi-Fi 설정":"API 키 등록");
-    button(s,24,210,"자막 미리보기",false,0);
-    button(s,246,210,"설정",false,1);
+        const char *title=tr(s, TXT_CONTROL_START_CHAT);
+        int size=fit(title,27,360);
+        int mic=232-text_width(title,size)/2;
+        box(s,mic-8,621,17,27,8,BG);
+        for(int i=-1;i<=1;i+=2) line(s,mic+14*i,637,mic+14*i,645,1,BG);
+        line(s,mic-14,645,mic-6,653,1,BG);
+        line(s,mic+14,645,mic+6,653,1,BG);
+        line(s,mic-6,653,mic+6,653,1,BG);
+        line(s,mic,653,mic,660,1,BG);
+        line(s,mic-6,660,mic+6,660,1,BG);
+        label(s,261,640,0,size,BG,title);
+    } else label(s,240,640,0,27,BG,s->net!=READY?tr(s, TXT_CONTROL_WIFI_SETTINGS):tr(s, TXT_CONTROL_ADD_KEY));
+    button(s,24,210,tr(s, TXT_CONTROL_PREVIEW),false,0);
+    button(s,246,210,tr(s, TXT_CONTROL_SETTINGS),false,1);
 }
 
 static void settings(ui_t *s)
 {
-    header(s,"설정");
+    header(s,tr(s, TXT_CONTROL_SETTINGS));
     color_t a=accents[s->theme];
-    label(s,28,110,-1,17,MUTED,"연결");
+    label(s,28,110,-1,17,MUTED,tr(s, TXT_CONTROL_CONNECT));
     box(s,24,136,432,102,22,TILE);
     signal_bars(s,47,185,s->net==READY?-50:-80);
     label(s,94,164,-1,22,INK,"Wi-Fi");
-    label(s,410,164,1,17,s->net==READY?a:MUTED,net_label[s->net]);
+    label(s,410,164,1,17,s->net==READY?a:MUTED,tr(s, net_label[s->net]));
     if (*s->wifi.ssid) ssid_label(s,94,206,312,s->wifi.ssid,false);
-    else label(s,94,206,-1,17,MUTED,"주변 네트워크 검색");
+    else label(s,94,206,-1,17,MUTED,tr(s, TXT_CONTROL_SCAN_NETWORKS));
     chevron(s,431,186);
     box(s,24,252,432,102,22,TILE);
     lock_icon(s,59,303,a,TILE);
-    label(s,94,281,-1,22,INK,"OpenAI API 키");
-    label(s,94,324,-1,17,MUTED,"휴대폰 QR 등록 또는 직접 입력");
+    label(s,94,281,-1,22,INK,tr(s, TXT_CONTROL_API_KEY));
+    label(s,94,324,-1,17,MUTED,tr(s, TXT_CONTROL_KEY_METHODS));
     label(s,410,282,1,17,s->key_saved?a:MUTED,key_status(s));
     chevron(s,431,305);
     language_link(s, LANGUAGE_SETTINGS_Y);
     volume_bar(s,470);
     box(s,24,526,432,102,22,TILE);
-    label(s,46,557,-1,22,INK,"스피커와 마이크 검사");
+    label(s,46,557,-1,22,INK,tr(s, TXT_CONTROL_AUDIO_TEST));
     label(s,46,597,-1,17,s->tone==TONE_ERROR?ERROR:s->tone==TONE_SENT?a:MUTED,
-          s->tone==TONE_PLAYING?"시험음을 재생하고 있어요":s->tone==TONE_SENT?"시험음 3개를 모두 확인했어요":
-          s->tone==TONE_ERROR?"음량과 스피커 연결을 확인하세요":"시험음 3개를 재생하고 마이크로 확인해요");
+          s->tone==TONE_PLAYING?tr(s, TXT_CONTROL_TONES_PLAYING):s->tone==TONE_SENT?tr(s, TXT_CONTROL_TONES_HEARD):
+          s->tone==TONE_ERROR?tr(s, TXT_CONTROL_CHECK_SPEAKER):tr(s, TXT_CONTROL_TONE_HINT));
     chevron(s,431,558);
     box(s,24,638,432,60,20,TILE);
-    label(s,46,667,-1,22,INK,"애니메이션");
-    label(s,344,667,1,17,s->motion_off?MUTED:a,s->motion_off?"꺼짐":"켜짐");
+    label(s,46,667,-1,22,INK,tr(s, TXT_CONTROL_ANIMATION));
+    label(s,344,667,1,17,s->motion_off?MUTED:a,s->motion_off?tr(s, TXT_CONTROL_OFF):tr(s, TXT_CONTROL_ON));
     box(s,362,650,70,36,18,s->motion_off?EDGE:a);
     dot(s,s->motion_off?381:413,668,13,s->motion_off?MUTED:BG);
     box(s,24,708,432,58,20,TILE);
-    label(s,46,736,-1,22,INK,"USB 키보드 테스트");
+    label(s,46,736,-1,22,INK,tr(s, TXT_CONTROL_USB_TEST));
     label(s,410,736,1,17,MUTED,"USB3");
     chevron(s,431,737);
-    label(s,240,783,0,17,MUTED,"대화 중 음성이 전송되며 요금이 발생할 수 있어요");
+    label(s,240,783,0,17,MUTED,tr(s, TXT_CONTROL_VOICE_COST));
 }
 
 void ui_captions(ui_t *s)
@@ -1307,9 +1345,9 @@ void ui_captions(ui_t *s)
         for(int row=0;row<246;row++) memcpy(s->pixels+(row+124)*SIDE+70,art+row*340,680);
         if(s->page==CHAT && s->call==LISTENING) ui_motion_prime(s,247);
         label(s,240,407,0,27,INK,
-            s->call==STARTING?"OpenAI Live에 연결 중":s->call==LISTENING?"질문을 말씀해 주세요":
-            s->call==MUTED_MIC?"마이크가 꺼져 있어요":s->call==ENDING?"대화를 종료하고 있어요":
-            s->call==INTERRUPTED?"연결을 확인해 주세요":"대화를 마쳤어요");
+            s->call==STARTING?tr(s, TXT_CONTROL_CHAT_CONNECTING):s->call==LISTENING?tr(s, TXT_CONTROL_ASK_QUESTION):
+            s->call==MUTED_MIC?tr(s, TXT_CONTROL_MIC_DISABLED):s->call==ENDING?tr(s, TXT_CONTROL_CHAT_ENDING):
+            s->call==INTERRUPTED?tr(s, TXT_CONTROL_CHECK_CONNECTION):tr(s, TXT_CONTROL_CHAT_ENDED));
         if(s->call==LISTENING) label(s,240,454,0,20,accents[s->theme],language_ui(s)->name);
     }
     if(s->max_offset) {
@@ -1318,10 +1356,10 @@ void ui_captions(ui_t *s)
         box(s,468,98,4,436,2,TILE);
         box(s,468,top,4,size,2,accents[s->theme]);
     }
-    const char *hint=s->notice?s->notice:s->offset?"여기를 눌러 최신 자막으로 이동":
-        s->max_offset?"아래로 쓸어 이전 자막 보기":s->page==PREVIEW?"예시 대화  ·  음성이 전송되지 않습니다":
-        s->call==LISTENING?"마이크 켜짐  ·  음성 전송 중":s->call==MUTED_MIC?"마이크 꺼짐  ·  연결 유지 중":
-        s->call==ENDING?"마이크를 끄고 연결을 종료하는 중입니다":"";
+    const char *hint=s->notice?s->notice:s->offset?tr(s, TXT_CONTROL_LATEST_CAPTIONS):
+        s->max_offset?tr(s, TXT_CONTROL_OLDER_CAPTIONS):s->page==PREVIEW?tr(s, TXT_CONTROL_DEMO_HINT):
+        s->call==LISTENING?tr(s, TXT_CONTROL_MIC_LIVE_HINT):s->call==MUTED_MIC?tr(s, TXT_CONTROL_MIC_MUTED_HINT):
+        s->call==ENDING?tr(s, TXT_CONTROL_DISCONNECTING):"";
     label(s,240,558,0,17,s->call==INTERRUPTED?ERROR:MUTED,hint);
     damage(s,86,578);
 }
@@ -1358,13 +1396,13 @@ static bool export_hit(const ui_t *s, int x, int y)
 static const char *export_hint(const ui_t *s)
 {
     switch (s->export_state) {
-    case EXPORT_WAITING: return "USB3 키보드를 연결하고 있어요";
-    case EXPORT_EMPTY: return "출력할 대화가 없습니다";
-    case EXPORT_READY: return "USB3 키보드 연결됨";
-    case EXPORT_SENDING: return "키 입력 중";
-    case EXPORT_SENT: return "키 입력 완료 · Mac에서 확인해 주세요";
-    case EXPORT_ERROR: return "입력 중단 · Mac에서 확인해 주세요";
-    default: return "USB3 단자에 Mac을 연결해 주세요";
+    case EXPORT_WAITING: return tr(s, TXT_CONTROL_USB_CONNECTING);
+    case EXPORT_EMPTY: return tr(s, TXT_CONTROL_EXPORT_EMPTY);
+    case EXPORT_READY: return tr(s, TXT_CONTROL_USB_READY);
+    case EXPORT_SENDING: return tr(s, TXT_CONTROL_TYPING);
+    case EXPORT_SENT: return tr(s, TXT_CONTROL_TYPED);
+    case EXPORT_ERROR: return tr(s, TXT_CONTROL_TYPING_STOPPED);
+    default: return tr(s, TXT_CONTROL_USB_CONNECT);
     }
 }
 
@@ -1383,15 +1421,15 @@ static void export_controls(ui_t *s)
         box(s,24,660,432,8,4,EDGE);
         if (progress) box(s,24,660,432*progress/100,8,4,a);
         box(s,24,700,432,74,22,RGB(0x552431));
-        label(s,240,736,0,22,RGB(0xffb5ba),"입력 중지");
+        label(s,240,736,0,22,RGB(0xffb5ba),tr(s, TXT_CONTROL_STOP_TYPING));
     } else {
         color_t c=s->export_state==EXPORT_ERROR ? ERROR : enabled ? a : MUTED;
         label(s,240,644,0,20,c,export_hint(s));
-        button(s,24,210,s->export_state==EXPORT_SENT ? "닫기" : "취소",false,0);
-        if (enabled) button(s,246,210,s->export_state==EXPORT_SENT ? "다시 입력" : "입력 시작",true,0);
+        button(s,24,210,s->export_state==EXPORT_SENT ? tr(s, TXT_CONTROL_CLOSE) : tr(s, TXT_CONTROL_CANCEL),false,0);
+        if (enabled) button(s,246,210,s->export_state==EXPORT_SENT ? tr(s, TXT_CONTROL_TYPE_AGAIN) : tr(s, TXT_CONTROL_START_TYPING),true,0);
         else {
             box(s,246,700,210,74,22,TILE);
-            label(s,351,736,0,22,MUTED,"입력 시작");
+            label(s,351,736,0,22,MUTED,tr(s, TXT_CONTROL_START_TYPING));
         }
     }
     damage(s,610,774);
@@ -1414,30 +1452,30 @@ static void export_panel(ui_t *s)
 {
     color_t a=accents[s->theme];
     bool test=s->page==SETTINGS;
-    header(s,test ? "USB 키보드 테스트" : "대화 내용 출력");
+    header(s,test ? tr(s, TXT_CONTROL_USB_TEST) : tr(s, TXT_CONTROL_EXPORT_CHAT));
     label(s,452,44,1,17,MUTED,"USB3");
     if (s->language != LANG_KO) {
-        label(s,28,110,-1,20,INK,"Mac에서 아래 입력 소스를 선택하세요");
-        export_mode(s,144,true,"Unicode Hex Input","선택한 언어의 문자를 그대로 입력해요");
-        label(s,28,292,-1,20,MUTED,"두벌식은 한국어 대화에서만 사용할 수 있어요");
+        label(s,28,110,-1,20,INK,tr(s, TXT_CONTROL_SELECT_SOURCE));
+        export_mode(s,144,true,"Unicode Hex Input",tr(s, TXT_CONTROL_SOURCE_HINT));
+        label(s,28,292,-1,20,MUTED,tr(s, TXT_CONTROL_KOREAN_ONLY));
     } else {
-        label(s,28,110,-1,20,INK,"Mac에서 같은 입력 소스를 선택하세요");
-        export_mode(s,144,!s->export_hex,"두벌식","영문은 한글 발음으로 입력해요");
-        export_mode(s,254,s->export_hex,"Unicode Hex Input","한글과 영문을 함께 입력해요");
+        label(s,28,110,-1,20,INK,tr(s, TXT_CONTROL_MATCH_SOURCE));
+        export_mode(s,144,!s->export_hex,tr(s, TXT_CONTROL_TWO_SET),tr(s, TXT_CONTROL_SPELL_LATIN));
+        export_mode(s,254,s->export_hex,"Unicode Hex Input",tr(s, TXT_CONTROL_MIXED_INPUT));
     }
-    label(s,28,391,-1,17,MUTED,test ? "테스트 문구" : "입력할 내용");
+    label(s,28,391,-1,17,MUTED,test ? tr(s, TXT_CONTROL_TEST_PHRASE) : tr(s, TXT_CONTROL_EXPORT_CONTENT));
     if (test) {
         box(s,24,419,432,72,22,TILE);
-        label(s,240,454,0,22,INK,"한글 입력 123");
+        label(s,240,454,0,22,INK,tr(s, TXT_CONTROL_USB_SAMPLE));
     } else {
-        if (s->export_partial) label(s,452,391,1,17,ERROR,"대화 일부만 남아 있어요");
+        if (s->export_partial) label(s,452,391,1,17,ERROR,tr(s, TXT_CONTROL_PARTIAL_CHAT));
         box(s,24,419,432,72,22,TILE);
         box(s,s->export_full ? 240 : 29,424,211,62,18,blend(TILE,a,3));
-        label(s,134,454,0,22,s->export_full ? MUTED : a,"요약");
-        label(s,346,454,0,22,s->export_full ? a : MUTED,"전체 대화");
+        label(s,134,454,0,22,s->export_full ? MUTED : a,tr(s, TXT_CONTROL_SUMMARY));
+        label(s,346,454,0,22,s->export_full ? a : MUTED,tr(s, TXT_CONTROL_FULL_CHAT));
     }
-    label(s,240,541,0,22,INK,"Mac에서 입력할 곳에 커서를 두세요");
-    label(s,240,578,0,17,MUTED,"입력 중에는 키보드를 사용하지 마세요");
+    label(s,240,541,0,22,INK,tr(s, TXT_CONTROL_PLACE_CURSOR));
+    label(s,240,578,0,17,MUTED,tr(s, TXT_CONTROL_KEYBOARD_HINT));
     export_controls(s);
 }
 
@@ -1453,7 +1491,7 @@ void ui_export_bar(ui_t *s)
     bool enabled=export_enabled(s) && s->touch_ok;
     color_t accent=s->export_state==EXPORT_ERROR ? ERROR : accents[s->theme];
     color_t icon=enabled || s->export_state==EXPORT_SENDING ? accent : MUTED;
-    const char *hint=s->export_partial && enabled ? "대화 일부만 출력할 수 있어요" : export_hint(s);
+    const char *hint=s->export_partial && enabled ? tr(s, TXT_CONTROL_PARTIAL_EXPORT) : export_hint(s);
 
     box(s,EXPORT_X,EXPORT_Y,EXPORT_W,EXPORT_H,22,enabled ? accent : TILE);
     box(s,EXPORT_X+2,EXPORT_Y+2,EXPORT_W-4,EXPORT_H-4,20,
@@ -1469,7 +1507,7 @@ void ui_export_bar(ui_t *s)
     dot(s,54,630,3,icon);
     line(s,64,637,74,631,1,icon);
     box(s,71,626,7,7,1,icon);
-    label(s,103,618,-1,22,enabled ? INK : MUTED,"대화 내용 출력");
+    label(s,103,618,-1,22,enabled ? INK : MUTED,tr(s, TXT_CONTROL_EXPORT_CHAT));
     label(s,103,650,-1,17,icon,hint);
     if (enabled) {
         line(s,426,627,434,635,1,accent);
@@ -1480,11 +1518,12 @@ void ui_export_bar(ui_t *s)
 
 static void chat(ui_t *s)
 {
-    static const char *const state[]={"","연결 중","듣는 중","마이크 꺼짐","종료 중","종료됨","오류"};
+    static const ui_text_id_t state[]={TXT_EMPTY,TXT_CONTROL_CONNECTING,TXT_CONTROL_LISTENING,TXT_CONTROL_MIC_MUTED,TXT_CONTROL_ENDING,TXT_CONTROL_ENDED,TXT_CONTROL_ERROR};
     bool preview=s->page==PREVIEW;
-    header(s,preview?"자막 미리보기":"실시간 자막");
-    label(s,451,preview?44:30,1,20,s->call==INTERRUPTED?ERROR:accents[s->theme],
-          preview?language_ui(s)->name:s->standby&&s->call==LISTENING?"음성 대기":state[s->call]);
+    header(s,preview?tr(s, TXT_CONTROL_PREVIEW):tr(s, TXT_CONTROL_LIVE_CAPTIONS));
+    const char *status=preview?language_ui(s)->name:s->standby&&s->call==LISTENING?tr(s, TXT_CONTROL_STANDBY):tr(s, state[s->call]);
+    label(s,451,preview?44:30,1,fit(status,20,120),
+          s->call==INTERRUPTED?ERROR:accents[s->theme],status);
     if(!preview) { ui_chat_time(s); ui_motion_indicator(s); }
     box(s,24,82,432,1,0,EDGE);
     ui_captions(s);
@@ -1492,16 +1531,16 @@ static void chat(ui_t *s)
     else volume_bar(s,630);
     if(preview || s->call==INTERRUPTED || s->call==FINISHED){
         bool retry=!preview && s->call==INTERRUPTED && s->retryable;
-        const char *action=preview?"다시 보기":retry?
-            (available(s)?"다시 연결":"연결 대기"):"설정";
+        const char *action=preview?tr(s, TXT_CONTROL_REPLAY):retry?
+            (available(s)?tr(s, TXT_CONTROL_RECONNECT):tr(s, TXT_CONTROL_WAITING)):tr(s, TXT_CONTROL_SETTINGS);
         button(s,24,210,action,retry && available(s),0);
-        button(s,246,210,"홈으로",!retry,0);
+        button(s,246,210,tr(s, TXT_CONTROL_HOME),!retry,0);
     } else if(s->call==STARTING || s->call==ENDING){
-        button(s,24,432,s->call==ENDING?"종료 중":"연결 취소",false,0);
+        button(s,24,432,s->call==ENDING?tr(s, TXT_CONTROL_ENDING):tr(s, TXT_CONTROL_CANCEL_CONNECT),false,0);
     } else {
-        button(s,24,210,s->call==MUTED_MIC?"마이크 켜기":"마이크 끄기",s->call==MUTED_MIC,0);
+        button(s,24,210,s->call==MUTED_MIC?tr(s, TXT_CONTROL_UNMUTE):tr(s, TXT_CONTROL_MUTE),s->call==MUTED_MIC,0);
         box(s,246,700,210,74,22,RGB(0x552431));
-        label(s,351,736,0,22,RGB(0xffb5ba),"대화 종료");
+        label(s,351,736,0,22,RGB(0xffb5ba),tr(s, TXT_CONTROL_END_CHAT));
     }
 }
 
