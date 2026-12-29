@@ -10,6 +10,8 @@ extern "C" {
 // Call from the control task, including p4_live_poll() on each loop iteration.
 esp_err_t p4_live_init(void);
 esp_err_t p4_live_set_key(const char *key);  // Empty or NULL clears the RAM key while idle.
+// Select a language.h index while idle, including before init. Defaults to Korean.
+bool p4_live_set_language(unsigned language);
 esp_err_t p4_live_start(void);
 void p4_live_stop(void);
 void p4_live_mute(bool mute);

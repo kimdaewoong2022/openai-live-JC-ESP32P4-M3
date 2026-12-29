@@ -125,7 +125,9 @@ static void label(ui_t *s, int x, int y, int align, int size, color_t c, const c
             int py = base + g->top + j;
             for (int i = 0; i < g->w; ++i, ++n) {
                 int px = x + g->left + i;
-                int a = (mask[n / 2] >> ((n & 1) ? 0 : 4)) & 15;
+                // Compact caption glyphs use 2-bit coverage, UI faces use 4.
+                int a = size == 24 ? ((mask[n >> 2] >> (6 - 2 * (n & 3))) & 3) * 5
+                                   : (mask[n >> 1] >> ((n & 1) ? 0 : 4)) & 15;
                 if (!a || (unsigned)px >= SIDE || (unsigned)py >= HEIGHT)
                     continue;
                 color_t *d = &s->pixels[py * SIDE + px];
@@ -687,10 +689,68 @@ static void keyboard_page(ui_t *s)
 }
 
 
+// The first phrase is the user's question. The rest play as streamed captions.
+typedef struct {
+    const char *code, *name, *description, *user, *assistant;
+    const char *example[17];
+} language_ui_t;
+
+static const language_ui_t languages[LANG_COUNT] = {
+    [LANG_KO] = {"KO", "한국어", "기본 언어", "나", "AI", {
+        "노을은 왜 붉게 보이나요?",
+        "해가 ", "질 때는 ", "햇빛이 ", "대기를 ", "더 길게 ", "통과해요. ",
+        "그동안 ", "파란빛은 ", "여러 방향으로 ", "흩어지고, ", "붉은빛이 ",
+        "우리 눈에 ", "더 많이 ", "도달하기 ", "때문이에요."
+    }},
+    [LANG_EN] = {"EN", "English", "영어", "Me", "AI", {
+        "Why do sunsets look red?",
+        "At sunset, ", "sunlight ", "travels ", "through ", "more of ", "the atmosphere. ",
+        "Blue light ", "scatters ", "in all ", "directions, ", "so more ", "red light ",
+        "reaches ", "our eyes."
+    }},
+    [LANG_JA] = {"JA", "日本語", "일본어", "私", "AI", {
+        "夕日はなぜ赤く見えるの？",
+        "夕方は、", "太陽の光が", "空気の中を", "長く", "通ります。", "青い光は",
+        "いろいろな", "方向に", "散って、", "赤い光が", "私たちの", "目に",
+        "届くからです。"
+    }},
+    [LANG_ZH] = {"ZH", "简体中文", "중국어 · 간체", "我", "AI", {
+        "为什么夕阳看起来是红色的？",
+        "日落时，", "阳光", "要穿过", "更厚的", "大气层。", "蓝光", "大多", "散向",
+        "四周，", "所以", "到达", "我们眼睛的", "红光", "占比", "更高。"
+    }},
+    [LANG_ES] = {"ES", "Español", "스페인어", "Yo", "IA", {
+        "¿Por qué se ve rojo el cielo al atardecer?",
+        "Al atardecer, ", "la luz ", "del sol ", "recorre ", "más distancia ", "en la ",
+        "atmósfera. ", "La luz azul ", "se dispersa ", "en todas ", "direcciones ",
+        "y nos llega ", "más luz roja."
+    }}
+};
+
+static const language_ui_t *language_ui(const ui_t *s)
+{
+    return &languages[s->language < LANG_COUNT ? s->language : LANG_KO];
+}
+
 enum { VISIBLE_LINES = 13 };
+
+static bool closing_punctuation(unsigned code)
+{
+    switch (code) {
+    case 0x3001: case 0x3002: // ideographic comma and full stop
+    case 0x3009: case 0x300b: case 0x300d: case 0x300f: case 0x3011:
+    case 0xff01: case 0xff09: case 0xff0c: case 0xff1a: case 0xff1b: case 0xff1f:
+        return true;
+    default:
+        return false;
+    }
+}
+
 static int layout(ui_t *s, int first_line)
 {
     const live_transcript_t *t = &s->captions;
+    const language_ui_t *lang = language_ui(s);
+    bool wrap_words = s->language == LANG_EN || s->language == LANG_ES;
     int row_index = 0;
     for (unsigned i = 0; i < t->count;) {
         char text[LIVE_TRANSCRIPT_BLOCKS * LIVE_TRANSCRIPT_BYTES + 1];
@@ -713,7 +773,7 @@ static int layout(ui_t *s, int first_line)
                 ++p;
             if (!*p)
                 break;
-            char *start = p, *space = NULL;
+            char *start = p, *previous = p, *space = NULL;
             int w = 0, word_start = 0;
             while (*p && *p != '\n' && *p != '\r') {
                 if (*p == '\t')
@@ -725,12 +785,15 @@ static int layout(ui_t *s, int first_line)
                 const char *end = p;
                 const glyph_t *g = next_glyph(&end, 24);
                 if (g && w + g->width > 376 && p != start) {
-                    if (space && word_start >= 250)
+                    if (space && (wrap_words || word_start >= 250))
                         p = space;
+                    else if (previous != start && closing_punctuation(g->code))
+                        p = previous;
                     break;
                 }
                 if (g)
                     w += g->width;
+                previous = p;
                 p = (char *)end;
             }
             if (first_line >= 0 && row_index >= first_line && row_index < first_line + VISIBLE_LINES) {
@@ -738,7 +801,8 @@ static int layout(ui_t *s, int first_line)
                 color_t accent = accents[s->theme];
                 if (badge || row_index == first_line) {
                     box(s, 22, y - 12, 41, 26, 8, assistant ? accent : EDGE);
-                    label(s, 42, y, 0, 17, assistant ? BG : INK, assistant ? "AI" : "나");
+                    label(s, 42, y, 0, 17, assistant ? BG : INK,
+                          assistant ? lang->assistant : lang->user);
                 }
                 char saved = *p;
                 *p = 0;
@@ -752,22 +816,6 @@ static int layout(ui_t *s, int first_line)
     return row_index;
 }
 
-static const char *const example[] = {"노을은 왜 붉게 보이나요?",
-                                      "해가 ",
-                                      "질 때는 ",
-                                      "햇빛이 ",
-                                      "대기를 ",
-                                      "더 길게 ",
-                                      "통과해요. ",
-                                      "그동안 ",
-                                      "파란빛은 ",
-                                      "여러 방향으로 ",
-                                      "흩어지고, ",
-                                      "붉은빛이 ",
-                                      "우리 눈에 ",
-                                      "더 많이 ",
-                                      "도달하기 ",
-                                      "때문이에요."};
 void ui_preview(ui_t *s, uint32_t now)
 {
     s->page = PREVIEW;
@@ -779,7 +827,7 @@ void ui_preview(ui_t *s, uint32_t now)
     memset(&s->captions, 0, sizeof(s->captions));
     s->captions.count = 1;
     s->captions.blocks[0].speaker = LIVE_SPEAKER_USER;
-    snprintf(s->captions.blocks[0].text, LIVE_TRANSCRIPT_BYTES, "%s", example[0]);
+    snprintf(s->captions.blocks[0].text, LIVE_TRANSCRIPT_BYTES, "%s", language_ui(s)->example[0]);
     s->captions.blocks[1].speaker = LIVE_SPEAKER_ASSISTANT;
     ui_render(s);
 }
@@ -1089,11 +1137,14 @@ void ui_tick(ui_t *s, uint32_t now)
             keyboard_field(s);
         }
     }
-    if (s->page == PREVIEW && s->preview_step < sizeof(example) / sizeof(example[0]) &&
-        now - s->preview_at >= 240 + (s->preview_step - 1) * 170) {
+    if (s->page == PREVIEW && now - s->preview_at >= 240 + (s->preview_step - 1) * 170) {
+        const char *const *phrases = language_ui(s)->example;
+        if (s->preview_step >= sizeof(languages[0].example) / sizeof(phrases[0]) ||
+            !phrases[s->preview_step])
+            return;
         char *out = s->captions.blocks[1].text;
         size_t used = strlen(out);
-        snprintf(out + used, LIVE_TRANSCRIPT_BYTES - used, "%s", example[s->preview_step++]);
+        snprintf(out + used, LIVE_TRANSCRIPT_BYTES - used, "%s", phrases[s->preview_step++]);
         s->captions.count = 2;
         ui_captions(s);
     }
@@ -1120,6 +1171,50 @@ static void volume_bar(ui_t *s, int y)
     damage(s,y-38,y+38);
 }
 
+enum { LANGUAGE_HOME_Y = 452, LANGUAGE_SETTINGS_Y = 394,
+       LANGUAGE_TOP = 140, LANGUAGE_HEIGHT = 98, LANGUAGE_STEP = 110 };
+
+static void language_link(ui_t *s, int y)
+{
+    color_t a = accents[s->theme];
+    box(s, 24, y - 29, 432, 58, 20, TILE);
+    dot(s, 59, y, 14, a);
+    dot(s, 59, y, 12, TILE);
+    box(s, 52, y - 14, 15, 29, 7, a);
+    box(s, 54, y - 12, 11, 25, 5, TILE);
+    box(s, 46, y - 1, 27, 2, 1, a);
+    label(s, 94, y - 1, -1, 22, INK, "대화 언어");
+    label(s, 408, y - 1, 1, 20, a, language_ui(s)->name);
+    chevron(s, 431, y);
+}
+
+static void language_page(ui_t *s)
+{
+    header(s, "대화 언어");
+    label(s, 28, 104, -1, 20, s->language_error ? ERROR : MUTED,
+          s->language_error ? "언어 저장 실패 · 다시 선택해 주세요" :
+                              "다음 대화의 음성과 자막에 적용돼요");
+    color_t a = accents[s->theme];
+    for (int i = 0; i < LANG_COUNT; ++i) {
+        const language_ui_t *lang = &languages[i];
+        bool selected = lang == language_ui(s);
+        int y = LANGUAGE_TOP + i * LANGUAGE_STEP;
+        box(s, 24, y, 432, LANGUAGE_HEIGHT, 22, selected ? a : TILE);
+        if (selected)
+            box(s, 26, y + 2, 428, LANGUAGE_HEIGHT - 4, 20, blend(TILE, a, 1));
+        box(s, 44, y + 24, 52, 50, 15, selected ? a : EDGE);
+        label(s, 70, y + 48, 0, 20, selected ? BG : MUTED, lang->code);
+        label(s, 118, y + 31, -1, 24, INK, lang->name);
+        label(s, 118, y + 67, -1, 17, selected ? a : MUTED, lang->description);
+        if (selected) {
+            dot(s, 416, y + 49, 15, a);
+            line(s, 409, y + 49, 414, y + 54, 1, BG);
+            line(s, 414, y + 54, 423, y + 44, 1, BG);
+        }
+    }
+    button(s, 24, 432, "완료", true, 0);
+}
+
 static void home(ui_t *s)
 {
     color_t accent=accents[s->theme];
@@ -1136,14 +1231,14 @@ static void home(ui_t *s)
         for(int x=0;x<425;x++) s->pixels[(y+79)*SIDE+x+27]=row[x*4/5];
     }
     ui_motion_prime(s,232);
-    label(s,240,407,0,30,INK, available(s) ? "무엇이든 물어보세요" : "음성 대화 준비");
     const char *hint=!s->touch_ok ? "터치 연결을 확인해 주세요"
         : s->sdk==FAILED ? "음성 서비스를 시작하지 못했어요"
         : s->net==UNSET || s->net==OFFLINE ? "먼저 Wi-Fi에 연결해 주세요"
         : s->net!=READY ? "네트워크 연결을 준비하고 있어요"
         : !s->wifi.has_key ? "휴대폰이나 화면에서 API 키를 등록하세요"
-        : "한국어 음성 대화와 실시간 자막";
-    label(s,240,450,0,20,MUTED,hint);
+        : "음성 대화 준비 중";
+    label(s,240,393,0,available(s)?30:22,INK,available(s)?"무엇이든 물어보세요":hint);
+    language_link(s, LANGUAGE_HOME_Y);
     volume_bar(s,530);
     box(s,24,600,432,84,26,accent);
     if(available(s)){
@@ -1178,7 +1273,7 @@ static void settings(ui_t *s)
     label(s,94,324,-1,17,MUTED,"휴대폰 QR 등록 또는 직접 입력");
     label(s,410,282,1,17,s->key_saved?a:MUTED,key_status(s));
     chevron(s,431,305);
-    label(s,28,405,-1,17,MUTED,"오디오");
+    language_link(s, LANGUAGE_SETTINGS_Y);
     volume_bar(s,470);
     box(s,24,526,432,102,22,TILE);
     label(s,46,557,-1,22,INK,"스피커와 마이크 검사");
@@ -1215,7 +1310,7 @@ void ui_captions(ui_t *s)
             s->call==STARTING?"OpenAI Live에 연결 중":s->call==LISTENING?"질문을 말씀해 주세요":
             s->call==MUTED_MIC?"마이크가 꺼져 있어요":s->call==ENDING?"대화를 종료하고 있어요":
             s->call==INTERRUPTED?"연결을 확인해 주세요":"대화를 마쳤어요");
-        if(s->call==LISTENING) label(s,240,454,0,20,MUTED,"여기에 한글 자막이 표시됩니다");
+        if(s->call==LISTENING) label(s,240,454,0,20,accents[s->theme],language_ui(s)->name);
     }
     if(s->max_offset) {
         int size=max(12,436*VISIBLE_LINES/total);
@@ -1321,9 +1416,15 @@ static void export_panel(ui_t *s)
     bool test=s->page==SETTINGS;
     header(s,test ? "USB 키보드 테스트" : "대화 내용 출력");
     label(s,452,44,1,17,MUTED,"USB3");
-    label(s,28,110,-1,20,INK,"Mac에서 같은 입력 소스를 선택하세요");
-    export_mode(s,144,!s->export_hex,"두벌식","영문은 한글 발음으로 입력해요");
-    export_mode(s,254,s->export_hex,"Unicode Hex Input","한글과 영문을 함께 입력해요");
+    if (s->language != LANG_KO) {
+        label(s,28,110,-1,20,INK,"Mac에서 아래 입력 소스를 선택하세요");
+        export_mode(s,144,true,"Unicode Hex Input","선택한 언어의 문자를 그대로 입력해요");
+        label(s,28,292,-1,20,MUTED,"두벌식은 한국어 대화에서만 사용할 수 있어요");
+    } else {
+        label(s,28,110,-1,20,INK,"Mac에서 같은 입력 소스를 선택하세요");
+        export_mode(s,144,!s->export_hex,"두벌식","영문은 한글 발음으로 입력해요");
+        export_mode(s,254,s->export_hex,"Unicode Hex Input","한글과 영문을 함께 입력해요");
+    }
     label(s,28,391,-1,17,MUTED,test ? "테스트 문구" : "입력할 내용");
     if (test) {
         box(s,24,419,432,72,22,TILE);
@@ -1383,7 +1484,7 @@ static void chat(ui_t *s)
     bool preview=s->page==PREVIEW;
     header(s,preview?"자막 미리보기":"실시간 자막");
     label(s,451,preview?44:30,1,20,s->call==INTERRUPTED?ERROR:accents[s->theme],
-          preview?"예시":s->standby&&s->call==LISTENING?"음성 대기":state[s->call]);
+          preview?language_ui(s)->name:s->standby&&s->call==LISTENING?"음성 대기":state[s->call]);
     if(!preview) { ui_chat_time(s); ui_motion_indicator(s); }
     box(s,24,82,432,1,0,EDGE);
     ui_captions(s);
@@ -1406,6 +1507,7 @@ static void chat(ui_t *s)
 
 void ui_render(ui_t *s)
 {
+    if (s->language >= LANG_COUNT) s->language = LANG_KO;
     s->motion_center=0;
     if(s->page!=CHAT || (s->call!=LISTENING && s->call!=MUTED_MIC))
         s->mic_level=s->speaker_level=0;
@@ -1420,6 +1522,7 @@ void ui_render(ui_t *s)
     switch(s->page){
     case HOME: home(s); break;
     case SETTINGS: settings(s); break;
+    case LANGUAGE: language_page(s); break;
     case CHAT: case PREVIEW: chat(s); break;
     case WIFI_LIST: wifi_list(s); break;
     case WIFI_FORGET: wifi_forget(s); break;
@@ -1463,12 +1566,36 @@ static action_t export_input(ui_t *s, int x, int y, bool down)
     if (s->export_armed!=EXPORT_OFFLINE) return EXPORT_NOTES;
     if (back || (bottom && x<234)) s->export_panel=false;
     else if (x<24 || x>=456) return NONE;
-    else if (y>=144 && y<242) s->export_hex=false;
-    else if (y>=254 && y<352) s->export_hex=true;
+    else if (s->language==LANG_KO && y>=144 && y<242) s->export_hex=false;
+    else if (s->language==LANG_KO && y>=254 && y<352) s->export_hex=true;
     else if (s->page==CHAT && y>=419 && y<491) s->export_full=x>=240;
     else return NONE;
     ui_render(s);
     return NONE;
+}
+
+static action_t language_input(ui_t *s, int x, int y, bool back)
+{
+    if (!s->touch_ok) return NONE;
+    bool inside = x >= 24 && x < 456 && s->start_x >= 24 && s->start_x < 456;
+    if ((back && s->start_x < 88 && s->start_y < 85) ||
+        (inside && y >= 700 && y < 774 && s->start_y >= 700 && s->start_y < 774)) {
+        s->page = s->language_return;
+        s->language_error = false;
+        ui_render(s);
+        return NONE;
+    }
+    if (!inside || y < LANGUAGE_TOP) return NONE;
+    unsigned row = (y - LANGUAGE_TOP) / LANGUAGE_STEP;
+    int top = LANGUAGE_TOP + row * LANGUAGE_STEP;
+    if (row >= LANG_COUNT || y >= top + LANGUAGE_HEIGHT ||
+        s->start_y < top || s->start_y >= top + LANGUAGE_HEIGHT)
+        return NONE;
+    bool changed = row != s->language;
+    s->language = row;
+    s->language_error = false;
+    ui_render(s);
+    return changed ? SET_LANGUAGE : NONE;
 }
 
 action_t ui_input(ui_t *s, int x, int y, bool down, uint32_t now)
@@ -1532,6 +1659,18 @@ action_t ui_input(ui_t *s, int x, int y, bool down, uint32_t now)
     bool back = x < 88 && y < 85;
     bool bottom = y >= 696 && y <= 779 && x >= 18 && x <= 462 && s->start_y >= 696;
     bool left = x < 240;
+    if (s->page == LANGUAGE)
+        return language_input(s, x, y, back);
+    if (s->page == HOME || s->page == SETTINGS) {
+        int center = s->page == HOME ? LANGUAGE_HOME_Y : LANGUAGE_SETTINGS_Y;
+        if (x >= 24 && x < 456 && abs(y - center) < 29 &&
+            s->start_x >= 24 && s->start_x < 456 && abs(s->start_y - center) < 29 && s->touch_ok) {
+            s->language_return = s->page;
+            s->page = LANGUAGE;
+            ui_render(s);
+            return NONE;
+        }
+    }
     if (s->page >= API_KEYS && s->page <= API_STORAGE)
         return key_page_input(s, x, y, now, back, bottom);
     if (s->page == WIFI_LIST)
@@ -1566,12 +1705,15 @@ action_t ui_input(ui_t *s, int x, int y, bool down, uint32_t now)
         else if (y>=252 && y<354) s->page=API_KEYS;
         else if (y>=526 && y<=628) return PLAY_TONE;
         else if (y>=638 && y<698) s->motion_off=!s->motion_off;
-        else if (y>=708 && y<766 && s->start_y>=708 && s->start_y<766 && s->touch_ok)
+        else if (y>=708 && y<766 && s->start_y>=708 && s->start_y<766 && s->touch_ok) {
+            s->export_hex=s->language!=LANG_KO;
             s->export_panel=true;
-        else return NONE;
+        } else return NONE;
     } else if (caption) {
         // Require the same actionable state at both ends of a real tap.
         if (export_hit(s,x,y) && s->export_armed==s->export_state) {
+            s->export_hex=s->language!=LANG_KO;
+            s->export_full=s->language!=LANG_KO;
             s->export_panel=true;
             ui_render(s);
             return NONE;

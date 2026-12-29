@@ -2,11 +2,11 @@
 
 [English](README.md) · **한국어** · [빌드와 검사](docs/DEVELOPMENT.md) · [Apache-2.0](LICENSE)
 
-GUITION JC-ESP32P4-M3-DEV에서 한국어로 대화하고 나와 AI의 말을 실시간 자막으로 확인합니다. 대화를 마치면 보드가 요약을 만들고, USB 키보드처럼 Mac의 커서 위치에 요약이나 전체 대화를 입력합니다.
+GUITION JC-ESP32P4-M3-DEV에서 한국어를 포함한 다섯 언어 중 하나를 선택해 대화하고 나와 AI의 말을 실시간 자막으로 확인합니다. 대화를 마치면 보드가 요약을 만들고, USB 키보드처럼 Mac의 커서 위치에 요약이나 전체 대화를 입력합니다.
 
-**작성자** [kimdaewoong2022](https://github.com/kimdaewoong2022) · **펌웨어** 1.5.0 · **사용한 오픈소스** [OpenAI Live SDK for ESP32](https://github.com/openai/openai-live-esp32)
+**작성자** [kimdaewoong2022](https://github.com/kimdaewoong2022) · **펌웨어** 1.6.0 · **사용한 오픈소스** [OpenAI Live SDK for ESP32](https://github.com/openai/openai-live-esp32)
 
-**[개발 환경 없이 간편 설치](#간편-설치)** · [설치 ZIP 다운로드](https://github.com/kimdaewoong2022/openai-live-JC-ESP32P4-M3/releases/download/v1.5.0/OpenAI-Live-JC-ESP32P4-M3-v1.5.0-installer.zip) · [GitHub Releases](https://github.com/kimdaewoong2022/openai-live-JC-ESP32P4-M3/releases/tag/v1.5.0)
+**[개발 환경 없이 간편 설치](#간편-설치)** · [설치 ZIP 다운로드](https://github.com/kimdaewoong2022/openai-live-JC-ESP32P4-M3/releases/download/v1.6.0/OpenAI-Live-JC-ESP32P4-M3-v1.6.0-installer.zip) · [GitHub Releases](https://github.com/kimdaewoong2022/openai-live-JC-ESP32P4-M3/releases/tag/v1.6.0)
 
 ## 실물 사진
 
@@ -24,6 +24,17 @@ GUITION JC-ESP32P4-M3-DEV에서 한국어로 대화하고 나와 AI의 말을 �
 
 화면은 실제 펌웨어의 렌더러에 가상의 Wi-Fi 이름과 예시 문답을 넣어 캡처했습니다. [대화 중 애니메이션 보기](docs/screens/motion-chat.gif)
 
+## 대화 언어 선택
+
+| 홈 화면 | 언어 선택 | 일본어 자막 미리보기 |
+|:---:|:---:|:---:|
+| ![홈 화면의 대화 언어 버튼](docs/screens/home.png) | ![다섯 언어와 선택 표시](docs/screens/language.png) | ![일본어 대화 자막 예시](docs/screens/preview-ja.png) |
+
+1. 홈 화면이나 **설정**에서 **대화 언어**를 누릅니다. [한국어](docs/screens/preview.png)(기본값), [English](docs/screens/preview-en.png), [日本語](docs/screens/preview-ja.png), [简体中文](docs/screens/preview-zh.png)(중국어 표준어·간체), [Español](docs/screens/preview-es.png) 중 하나를 선택한 뒤 **완료**를 누르세요. 재부팅 후에도 선택이 유지됩니다.
+2. **자막 미리보기**로 마이크나 네트워크를 사용하지 않고 예시를 확인할 수 있습니다. **대화 시작**을 누른 뒤 선택한 언어로 말하세요. 다른 언어로 바꾸려면 진행 중인 대화를 먼저 종료하세요.
+
+메뉴는 한국어로 유지됩니다. 선택한 언어에 맞춰 AI의 음성 답변과 추가 질문 처리 지침을 조정합니다. 자막에는 서비스가 인식한 말이 표시되며 다른 언어로 자동 번역하지 않습니다. 한글 전체, 가나, 일본어·중국어에서 많이 쓰는 한자, 스페인어 악센트 문자를 지원합니다. 드문 문자는 네모로 표시될 수 있으며 일본어와 중국어가 공유하는 한자는 일본어 자형으로 표시합니다.
+
 ## 준비물과 연결
 
 테스트한 보드는 ESP32-P4 리비전 1.3, 16 MiB 플래시, 32 MiB PSRAM을 탑재했습니다. 480 × 800 세로 화면과 GT911 터치, ES8311 오디오 코덱, 내장 마이크, ESP32-C6 Wi-Fi 모듈을 사용합니다. 스피커는 **CN1** 단자에 연결합니다. 음성은 24 kHz 모노로 처리합니다.
@@ -37,14 +48,14 @@ GUITION JC-ESP32P4-M3-DEV에서 한국어로 대화하고 나와 AI의 말을 �
 
 ## 간편 설치
 
-**[v1.5.0 설치 ZIP 다운로드](https://github.com/kimdaewoong2022/openai-live-JC-ESP32P4-M3/releases/download/v1.5.0/OpenAI-Live-JC-ESP32P4-M3-v1.5.0-installer.zip)** · [릴리스 안내와 검증 파일](https://github.com/kimdaewoong2022/openai-live-JC-ESP32P4-M3/releases/tag/v1.5.0)
+**[v1.6.0 설치 ZIP 다운로드](https://github.com/kimdaewoong2022/openai-live-JC-ESP32P4-M3/releases/download/v1.6.0/OpenAI-Live-JC-ESP32P4-M3-v1.6.0-installer.zip)** · [릴리스 안내와 검증 파일](https://github.com/kimdaewoong2022/openai-live-JC-ESP32P4-M3/releases/tag/v1.6.0)
 
 제조사 출고 펌웨어가 남아 있는 **JC-ESP32P4-M3-DEV**의 최초 설치용입니다. ESP32-P4 리비전 **1.3**, 16 MiB 플래시, [지원하는 파티션 구성](install.py)이 필요합니다. ZIP에 펌웨어가 들어 있습니다. Web Serial을 지원하는 PC용 Chrome 또는 Edge와 USB 데이터 케이블만 준비하세요. 터미널과 개발 도구, API 키 없이 설치할 수 있습니다.
 
 1. **설치 ZIP**의 압축을 풀고 Chrome 또는 Edge로 `install.html`을 엽니다. GitHub에서 직접 받을 때는 **Assets**에서 파일명이 `-installer.zip`으로 끝나는 항목을 고르세요. *Source code*는 개발용 소스입니다.
 2. 시리얼 모니터를 닫고 다른 ESP 보드를 분리한 뒤 설치할 보드 한 대만 **USB2**에 연결합니다. **연결하고 백업하기**를 누르고 Espressif USB Serial/JTAG 포트를 선택하면 보드가 다운로드 모드로 전환됩니다.
 3. **백업 저장**을 눌러 `before-live.bin`(16 MiB)을 개인 폴더에 보관합니다. **저장한 백업 선택**을 눌러 방금 저장한 파일을 다시 고르세요. 컴퓨터에서 원본과 일치하는지 확인한 뒤 설치 버튼이 켜집니다. 백업은 복구에 필요하며 비밀번호가 포함될 수 있으니 공유하지 마세요.
-4. **펌웨어 1.5.0 설치**를 누릅니다. **설치 완료**가 나타날 때까지 창을 닫거나 케이블을 뽑지 마세요. 앱 영역(`0x20000`)에 기록하고 플래시 전체를 검증한 뒤 재부팅합니다. 자동으로 재시작되지 않으면 **검증 완료 후에만** RESET을 한 번 누르세요.
+4. **펌웨어 1.6.0 설치**를 누릅니다. **설치 완료**가 나타날 때까지 창을 닫거나 케이블을 뽑지 마세요. 앱 영역(`0x20000`)에 기록하고 플래시 전체를 검증한 뒤 재부팅합니다. 자동으로 재시작되지 않으면 **검증 완료 후에만** RESET을 한 번 누르세요.
 5. 홈 화면에서 [Wi-Fi와 본인의 API 키를 설정](#첫-대화-시작하기)합니다. 설치기는 오프라인으로 작동하며 비밀번호나 API 키를 입력받지 않습니다.
 
 **포트가 보이지 않으면** USB2 단자와 데이터 케이블을 확인하고 시리얼 포트를 사용하는 프로그램을 닫으세요. 필요하면 BOOT를 누른 채 RESET을 한 번 누르고 BOOT를 놓은 뒤 다시 연결합니다. 보드 또는 파티션 검사에 실패하면 그대로 중단하세요. 플래시 전체를 지우거나 보안 설정을 변경하지 마세요. 기록 도중 중단됐다면 원본 백업을 보관하고 복구 방법을 확인한 뒤 진행하세요.
@@ -54,7 +65,7 @@ GUITION JC-ESP32P4-M3-DEV에서 한국어로 대화하고 나와 AI의 말을 �
 <details>
 <summary>앱 바이너리와 파일 무결성 확인</summary>
 
-[앱 .bin 다운로드](https://github.com/kimdaewoong2022/openai-live-JC-ESP32P4-M3/releases/download/v1.5.0/OpenAI-Live-JC-ESP32P4-M3-v1.5.0.bin) · [SHA-256 검증값](https://github.com/kimdaewoong2022/openai-live-JC-ESP32P4-M3/releases/download/v1.5.0/SHA256SUMS.txt) · [외부 라이선스 고지](https://github.com/kimdaewoong2022/openai-live-JC-ESP32P4-M3/releases/download/v1.5.0/THIRD-PARTY-NOTICES.txt)
+[앱 .bin 다운로드](https://github.com/kimdaewoong2022/openai-live-JC-ESP32P4-M3/releases/download/v1.6.0/OpenAI-Live-JC-ESP32P4-M3-v1.6.0.bin) · [SHA-256 검증값](https://github.com/kimdaewoong2022/openai-live-JC-ESP32P4-M3/releases/download/v1.6.0/SHA256SUMS.txt) · [외부 라이선스 고지](https://github.com/kimdaewoong2022/openai-live-JC-ESP32P4-M3/releases/download/v1.6.0/THIRD-PARTY-NOTICES.txt)
 
 바이너리는 지원하는 보드의 **`0x20000`에서 시작하는 7 MiB 앱 영역** 전용입니다. `0x0`에 쓰지 마세요. 부트로더, 파티션 표, 제조사 데이터는 들어 있지 않습니다. 설치 ZIP에도 동일한 바이너리가 포함돼 있습니다. 다운로드한 파일의 SHA-256을 `SHA256SUMS.txt`에서 같은 이름의 항목과 비교할 수 있습니다. 오디오 코덱은 Espressif 제품 전용입니다. 재배포 시 고지 파일을 함께 제공하세요.
 
@@ -87,6 +98,8 @@ python install.py install
 
 설치 확인 문구가 나오면 `JC-ESP32P4-M3-DEV`를 입력합니다. 설치 도구는 16 MiB 전체를 대조하고 `0x20000`에서 시작하는 7 MiB 앱 영역 안에만 기록합니다. **업데이트와 복원에 필요한 `backups/` 폴더 전체를 개인 보관하세요.** 업데이트할 때는 다시 빌드하고 기존 백업을 검증한 뒤 설치 도구의 두 명령을 실행합니다.
 
+1.6.0은 1.5.0에 저장한 Wi-Fi와 API 키를 읽고 기본 언어를 한국어로 설정합니다. 언어나 설정을 새로 저장한 뒤에는 이전 펌웨어에서 새 저장 형식을 읽을 수 없습니다.
+
 ## 첫 대화 시작하기
 
 | 설정 | Wi-Fi 연결 | 듣는 중 |
@@ -96,7 +109,7 @@ python install.py install
 1. **설정 → Wi-Fi**에서 2.4 GHz WPA2/WPA3 개인용 네트워크를 선택하고 비밀번호를 입력합니다. **연결됨**이 표시될 때까지 기다립니다.
 2. **설정 → OpenAI API 키**에서 직접 입력하거나, 같은 신뢰할 수 있는 Wi-Fi에 연결된 휴대폰으로 5분 안에 일회용 QR 코드를 스캔합니다. 휴대폰에서는 키를 입력하기 전에 보드와 휴대폰의 인증서 SHA-256 지문 전체가 일치하는지 확인하세요. 확인이 어렵거나 지문이 다르면 취소하고 직접 입력하세요. 마지막으로 보드에서 키 등록을 승인합니다.
 3. **자막 미리보기**로 예시 대화를 보거나 **설정 → 스피커와 마이크 검사**로 음향 장치를 확인할 수 있습니다.
-4. **대화 시작**을 누르고 **듣는 중**이 표시되면 말합니다. 자막에서 **나**와 **AI**를 구분할 수 있습니다. 이전 자막을 스크롤해 보거나 음량을 바꾸고 **마이크 끄기**로 음소거할 수 있습니다. 대화를 마치려면 **대화 종료**를 누릅니다.
+4. **대화 시작**을 누르고 **듣는 중**이 표시되면 말합니다. 한국어 자막에서 **나**와 **AI**를 구분할 수 있습니다. 이전 자막을 스크롤해 보거나 음량을 바꾸고 **마이크 끄기**로 음소거할 수 있습니다. 대화를 마치려면 **대화 종료**를 누릅니다.
 
 실제 음성 대화에서는 마이크 소리가 OpenAI로 전송되고 API 요금이 발생할 수 있습니다. 사용하는 계정에 [펌웨어에서 지정한 모델](firmware/main/p4_live.c)의 접근 권한이 필요합니다.
 
@@ -107,7 +120,7 @@ python install.py install
 | ![대화 내용 출력 버튼](docs/screens/export-ready.png) | ![진행률과 입력 중지 버튼](docs/screens/export-progress.png) | ![출력 버튼이 비활성화된 모습](docs/screens/export-offline.png) |
 
 1. 종료 화면에서 **홈으로**를 누르기 전에 **대화 내용 출력**을 누릅니다. **요약** 또는 **전체 대화**를 선택합니다.
-2. Mac과 보드의 입력 방식을 일치시킵니다. 기본값인 **두벌식**은 영문을 알파벳 이름의 한글 발음으로 입력합니다. 영문 철자까지 유지하려면 Mac에 **유니코드 16진수 입력**을 추가하고 보드에서도 **Unicode Hex Input**을 선택합니다.
+2. 영어·일본어·중국어·스페인어 대화라면 Mac의 입력 소스를 **유니코드 16진수 입력**으로 맞추세요. 보드는 **Unicode Hex Input**과 **전체 대화**를 기본으로 선택합니다. 한국어는 기본값인 **두벌식**에서 영문을 알파벳 이름의 한글 발음으로 입력합니다. 영문 철자까지 유지하려면 Mac과 보드 모두 **Unicode Hex Input**을 선택합니다.
 3. Mac에서 원하는 문서나 입력란을 클릭하고 보드에서 **입력 시작**을 누릅니다. 입력이 끝날 때까지 커서를 옮기거나 다른 키를 누르지 마세요. **입력 중지**를 누르면 이미 입력된 글자는 남습니다. **다시 입력**은 처음부터 시작합니다.
 
 USB3가 키보드로 인식되지 않았거나 자막이 없으면 출력 버튼이 비활성화됩니다. 보드는 Mac의 현재 입력 위치를 확인할 수 없습니다. 터미널이나 비밀번호 칸은 피하세요. Enter와 Tab을 보내지 않고 문답을 ` / `로 구분해 한 줄에 입력합니다. 먼저 빈 문서를 열고 [설정 → USB 키보드 테스트](docs/screens/export-test.png)에서 `한글 입력 123`을 시험해 보세요.
@@ -122,4 +135,4 @@ USB3가 키보드로 인식되지 않았거나 자막이 없으면 출력 버튼
 
 [OpenAI Live SDK for ESP32](https://github.com/openai/openai-live-esp32)의 [4d7aacd 버전](https://github.com/openai/openai-live-esp32/tree/4d7aacd963479d09f14b685946e8e4d0c42b8fa2)을 기반으로 한 독립적인 보드 이식 프로젝트입니다. [포함된 SDK 코드](vendor/openai-live-esp32)에는 이 보드의 실시간 자막과 오디오 재생, 전송 처리를 위한 수정이 있습니다. [변경 고지](NOTICE), [SDK 저작권](vendor/openai-live-esp32/NOTICE), [외부 라이선스](vendor/openai-live-esp32/THIRD_PARTY_NOTICES.md)를 확인하세요.
 
-보드 이식 코드 © 2026 kimdaewoong2022. [Apache-2.0](LICENSE)을 적용합니다. [Noto Sans KR 글꼴](docs/NotoSansKR-OFL.txt), [Nayuki QR 코드 생성기](vendor/qrcodegen/qrcodegen.c) 등 외부 저작물은 각 라이선스를 따릅니다.
+보드 이식 코드 © 2026 kimdaewoong2022. [Apache-2.0](LICENSE)을 적용합니다. [Noto Sans KR·JP·SC 글꼴](docs/NotoSansKR-OFL.txt), [Nayuki QR 코드 생성기](vendor/qrcodegen/qrcodegen.c) 등 외부 저작물은 각 라이선스를 따릅니다.

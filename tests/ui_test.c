@@ -431,6 +431,72 @@ static void test_chat(void)
     assert(tap(350, 737) == NONE && ui.page == HOME);
 }
 
+static void test_languages(void)
+{
+    assert(ui.page == HOME && ui.language == LANG_KO);
+    assert(tap(240, 452) == NONE && ui.page == LANGUAGE);
+    save("language");
+    // Neither a swipe nor crossing a gap between rows should select a language.
+    assert(ui_input(&ui, 224, 189, true, ++now) == NONE);
+    assert(ui_input(&ui, 224, 299, false, ++now) == NONE && ui.language == LANG_KO);
+    assert(ui_input(&ui, 224, 236, true, ++now) == NONE);
+    assert(ui_input(&ui, 224, 252, false, ++now) == NONE && ui.language == LANG_KO);
+    assert(tap(224, 243) == NONE && ui.language == LANG_KO);
+    assert(tap(224, 189) == NONE); // No redundant flash write
+    assert(tap(44, 44) == NONE && ui.page == HOME);
+
+    assert(tap(350, 737) == NONE && ui.page == SETTINGS);
+    assert(tap(200, 394) == NONE && ui.page == LANGUAGE);
+    assert(tap(240, 299) == SET_LANGUAGE && ui.language == LANG_EN);
+    ui.language = LANG_KO; // Simulate restoring the previous language on storage failure.
+    ui.language_error = true;
+    ui_render(&ui);
+    assert(tap(240, 299) == SET_LANGUAGE && ui.language == LANG_EN && !ui.language_error);
+    assert(tap(240, 737) == NONE && ui.page == SETTINGS);
+    ui.export_state = EXPORT_READY;
+    assert(tap(155, 737) == NONE && ui.export_panel && ui.export_hex && !ui.export_full);
+    assert(tap(90, 175) == NONE && ui.export_hex);
+    assert(tap(44, 44) == NONE && !ui.export_panel && ui.page == SETTINGS);
+    assert(tap(44, 44) == NONE && ui.page == HOME);
+
+    static const struct {
+        unsigned lang;
+        const char *name, *question, *ending;
+    } samples[] = {
+        {LANG_EN, "preview-en", "Why do sunsets look red?", "our eyes."},
+        {LANG_JA, "preview-ja", "夕日はなぜ赤く見えるの？", "届くからです。"},
+        {LANG_ZH, "preview-zh", "为什么夕阳看起来是红色的？", "更高。"},
+        {LANG_ES, "preview-es", "¿Por qué se ve rojo el cielo al atardecer?", "más luz roja."}
+    };
+    for (unsigned i = 0; i < sizeof(samples) / sizeof(samples[0]); ++i) {
+        unsigned lang = samples[i].lang;
+        assert(tap(240, 452) == NONE && ui.page == LANGUAGE);
+        assert(tap(240, 189 + 110 * lang) == (i ? SET_LANGUAGE : NONE));
+        assert(ui.language == lang && ui.page == LANGUAGE);
+        assert(tap(240, 737) == NONE && ui.page == HOME);
+        assert(tap(120, 737) == NONE && ui.page == PREVIEW);
+        assert(ui.captions.count == 1 && !strcmp(ui.captions.blocks[0].text, samples[i].question));
+        for (int j = 0; j < 20; ++j) ui_tick(&ui, now += 250);
+        assert(ui.captions.count == 2 && strstr(ui.captions.blocks[1].text, samples[i].ending));
+        assert(!ui.max_offset && ui.language == lang);
+        save(samples[i].name);
+        assert(tap(120, 737) == NONE && ui.captions.count == 1);
+        assert(tap(350, 737) == NONE && ui.page == HOME);
+    }
+    ui.page = CHAT;
+    ui.call = FINISHED;
+    ui_render(&ui);
+    assert(tap(240, 635) == NONE && ui.export_panel && ui.export_hex && ui.export_full);
+    assert(tap(90, 175) == NONE && ui.export_hex);
+    assert(tap(120, 455) == NONE && !ui.export_full && ui.export_hex);
+    assert(tap(351, 737) == EXPORT_NOTES && ui.export_hex);
+    assert(tap(44, 44) == NONE && !ui.export_panel);
+    assert(tap(350, 737) == NONE && ui.page == HOME);
+    assert(tap(240, 452) == NONE && ui.page == LANGUAGE);
+    assert(tap(240, 189) == SET_LANGUAGE && ui.language == LANG_KO);
+    assert(tap(44, 44) == NONE && ui.page == HOME);
+}
+
 int main(int argc, char **argv)
 {
     assert(argc == 2);
@@ -458,6 +524,7 @@ int main(int argc, char **argv)
     assert(ui.page == HOME);
     save("home");
     test_chat();
-    puts("PASS: P4 controls, Wi-Fi, touch keyboard, pairing QR, confirmation, captions, volume, mute and USB export");
+    test_languages();
+    puts("PASS: P4 controls, Wi-Fi, touch keyboard, pairing QR, confirmation, five caption languages, volume, mute and USB export");
     return 0;
 }

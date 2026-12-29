@@ -155,11 +155,75 @@ static void show(output_t *out, const char *label, const excerpt_t *item)
     if (item->clipped) put(out, "...", 3);
 }
 
+typedef struct {
+    const char *role[2], *decision_label, *task_label;
+    const char *const *decisions, *const *tasks, *const *uncertain;
+    const char *const *questions, *const *useful, *const *filler;
+} note_language_t;
+
+// Only explicit user phrases earn a decision or task label. These lists are
+// intentionally short. Unrecognized phrases remain ordinary excerpts.
+#define TERMS(...) (const char *const[]){__VA_ARGS__, NULL}
+static const note_language_t languages[LANG_COUNT] = {
+    [LANG_KO] = {
+        {"나: ", "답: "}, "결정: ", "할 일: ",
+        TERMS("기로 했어요", "기로 했습니다", "기로 해요", "기로 하겠습니다", "기로 합시다",
+              "결정했어요", "결정했습니다", "결정합니다", "확정했어요", "확정됐습니다",
+              "로 정했습니다", "로 정했어요", "로 정할게요", "로 하죠", "로 할게요"),
+        TERMS("하겠습니다", "사겠습니다", "가겠습니다", "보내겠습니다", "찾겠습니다",
+              "읽겠습니다", "맡겠습니다", "만들겠습니다", "알리겠습니다", "드리겠습니다",
+              "해야 합니다", "해야 해요", "해야겠어요", "할 예정입니다", "할게", "보낼게"),
+        TERMS("아직", "미정", "했지만", "했다고", "하겠다고", "고민", "예를 들", "한다면", "할까요"),
+        TERMS("어떻게", "무엇", "언제", "어떤", "얼마", "왜 ", "알려", "해 줘", "부탁"),
+        TERMS("먼저", "중요", "핵심", "추천", "방법", "때문", "따라서", "필요", "세요", "됩니다"),
+        TERMS("네", "예", "음", "응", "안녕", "안녕하세요", "반갑습니다", "고마워요",
+              "감사합니다", "좋아요", "좋습니다", "알겠습니다", "무엇을 도와드릴까요")
+    },
+    [LANG_EN] = {
+        {"Me: ", "AI: "}, "Decision: ", "Task: ",
+        TERMS("i decided ", "we decided ", "i've decided ", "we've decided ", "i chose "),
+        TERMS("i will ", "i'll ", "i need to ", "we will ", "we'll "),
+        TERMS(" if ", "maybe", "perhaps", " not ", " never ", " whether "),
+        TERMS("how ", "why ", "when ", "what ", "please "),
+        TERMS("first", "because", "recommend", "important", "need to"),
+        TERMS("hi", "hello", "thanks", "thank you", "ok", "yes", "no")
+    },
+    [LANG_JA] = {
+        {"私：", "AI："}, "決定：", "やること：",
+        TERMS("ことにしました", "ことに決めました", "に決めました", "に決定しました"),
+        TERMS("送ります", "買います", "準備します", "確認します", "連絡します", "する予定です"),
+        TERMS("もし", "たぶん", "かも", "なら", "たら", "例えば"),
+        TERMS("どう", "なぜ", "いつ", "教えて"),
+        TERMS("まず", "大切", "おすすめ", "必要"),
+        TERMS("はい", "こんにちは", "ありがとうございます", "わかりました")
+    },
+    [LANG_ZH] = {
+        {"我：", "AI："}, "决定：", "待办：",
+        TERMS("我决定", "我们决定", "我选定", "我们选定"),
+        TERMS("我会", "我来", "我需要", "我打算", "我们会"),
+        TERMS("如果", "也许", "可能", "还没", "不会", "是否", "不再"),
+        TERMS("怎么", "为什么", "什么", "请问"),
+        TERMS("首先", "重要", "建议", "需要", "因为"),
+        TERMS("你好", "好的", "谢谢", "明白了")
+    },
+    [LANG_ES] = {
+        {"Yo: ", "IA: "}, "Decisión: ", "Tarea: ",
+        TERMS("he decidido ", "hemos decidido ", "decidí ", "decidimos ", "elegí "),
+        TERMS("voy a ", "tengo que ", "necesito ", "vamos a "),
+        TERMS(" si ", " no ", "quizás", "tal vez", "puede que"),
+        TERMS("cómo ", "cuándo ", "por qué ", "qué "),
+        TERMS("primero", "porque", "recomiendo", "importante"),
+        TERMS("hola", "gracias", "vale", "sí", "no")
+    }
+};
+#undef TERMS
+
 typedef struct { excerpt_t line[2]; } pair_t;
 typedef struct {
     pair_t pending, first, middle, last;
     excerpt_t decisions[2], tasks[2];
     const uint8_t *midpoint;
+    unsigned language;
 } summary_t;
 
 static bool same(const pair_t *a, const pair_t *b)
@@ -211,13 +275,16 @@ static void remember(excerpt_t items[2], excerpt_t e)
     items[1] = e;
 }
 
-static bool matches(const char *text, const char *const *words, bool suffix)
+enum { ANYWHERE, PREFIX, SUFFIX };
+
+static bool matches(const char *text, const char *const *words, int position)
 {
     size_t n = strlen(text);
     for (; *words; ++words) {
-        if (suffix) {
+        if (position != ANYWHERE) {
             size_t m = strlen(*words);
-            if (n >= m && !memcmp(text + n - m, *words, m)) return true;
+            if (n >= m && !memcmp(position == SUFFIX ? text + n - m : text, *words, m))
+                return true;
         } else if (strstr(text, *words)) return true;
     }
     return false;
@@ -235,52 +302,38 @@ static bool promise(const char *text, size_t n)
 
 static void consider(summary_t *s, excerpt_t e, char *line)
 {
-    static const char *const filler[] = {
-        "네", "예", "음", "응", "안녕", "안녕하세요", "반갑습니다", "고마워요",
-        "감사합니다", "좋아요", "좋습니다", "알겠습니다", "무엇을 도와드릴까요", NULL
-    };
-    static const char *const questions[] = {
-        "어떻게", "무엇", "언제", "어떤", "얼마", "왜 ", "알려", "해 줘", "부탁", NULL
-    };
-    static const char *const useful[] = {
-        "먼저", "중요", "핵심", "추천", "방법", "때문", "따라서", "필요", "세요", "됩니다", NULL
-    };
-    static const char *const uncertain[] = {
-        "아직", "미정", "했지만", "했다고", "하겠다고", "고민", "예를 들", "한다면", "할까요", NULL
-    };
-    static const char *const decision[] = {
-        "기로 했어요", "기로 했습니다", "기로 해요", "기로 하겠습니다", "기로 합시다",
-        "결정했어요", "결정했습니다", "결정합니다", "확정했어요", "확정됐습니다",
-        "로 정했습니다", "로 정했어요", "로 정할게요", "로 하죠", "로 할게요", NULL
-    };
-    static const char *const task[] = {
-        "하겠습니다", "사겠습니다", "가겠습니다", "보내겠습니다", "찾겠습니다",
-        "읽겠습니다", "맡겠습니다", "만들겠습니다", "알리겠습니다", "드리겠습니다",
-        "해야 합니다", "해야 해요", "해야겠어요", "할 예정입니다", "할게", "보낼게", NULL
-    };
     if (!e.length) return;
+    const note_language_t *lang = &languages[s->language];
     bool user = e.start.role == USER;
-    bool question = strchr(line, '?') || strstr(line, "？");
+    bool question = strchr(line, '?') || strstr(line, "？") || strstr(line, "¿");
+    // Normalize only the scratch buffer. Output always reads the original bytes.
     size_t n = e.length;
     while (n && strchr(".!?, ", line[n-1])) line[--n] = '\0';
+    while (n >= 3 && (!memcmp(line+n-3, "。", 3) || !memcmp(line+n-3, "！", 3) ||
+                      !memcmp(line+n-3, "？", 3))) line[n -= 3] = '\0';
     if (!n) return;
+    if (s->language == LANG_EN || s->language == LANG_ES)
+        for (size_t i = 0; i < n; ++i)
+            if (line[i] >= 'A' && line[i] <= 'Z') line[i] += 'a' - 'A';
     e.hash = 2166136261u;
     for (size_t i = 0; i < n; ++i)
         e.hash = (e.hash ^ (uint8_t)line[i]) * 16777619u;
     e.score = 3 + (n > 24) + (n > 60) + (strpbrk(line, "0123456789") ? 2 : 0);
-    if (user && !question && !e.clipped && n >= 9 && !matches(line, uncertain, false)) {
-        if (matches(line, decision, true)) {
+    if (user && !question && !e.clipped && (s->language != LANG_KO || n >= 9) &&
+        !matches(line, lang->uncertain, ANYWHERE)) {
+        int position = s->language == LANG_KO || s->language == LANG_JA ? SUFFIX : PREFIX;
+        if (matches(line, lang->decisions, position)) {
             remember(s->decisions, e);
             return;
         }
-        if (promise(line, n) || matches(line, task, true)) {
+        if ((s->language == LANG_KO && promise(line, n)) || matches(line, lang->tasks, position)) {
             remember(s->tasks, e);
             return;
         }
     }
-    if (user ? question || matches(line, questions, false) : matches(line, useful, false))
+    if (user ? question || matches(line, lang->questions, ANYWHERE) : matches(line, lang->useful, ANYWHERE))
         e.score += 5;
-    for (const char *const *f = filler; *f; ++f)
+    for (const char *const *f = lang->filler; *f; ++f)
         if (!strcmp(line, *f)) { e.score = 1; break; }
     excerpt_t *best = &s->pending.line[e.start.role];
     if (e.score > best->score) *best = e;
@@ -324,40 +377,40 @@ static void scan(summary_t *s, reader_t r)
     consider(s, e, text);
 }
 
-static const char *const labels[2] = {"나: ", "답: "};
-
 static void show_summary(output_t *out, summary_t *s)
 {
+    const note_language_t *lang = &languages[s->language];
     close_pair(s);
     const pair_t *selected[] = {&s->first, &s->middle, &s->last};
     if (rank_pair(&s->first) >= 3 || (!s->decisions[1].length && !s->tasks[1].length)) {
         for (unsigned i = 0; i < 3; ++i)
             for (unsigned role = 0; role < 2; ++role)
-                show(out, labels[role], &selected[i]->line[role]);
+                show(out, lang->role[role], &selected[i]->line[role]);
     }
-    for (unsigned i = 0; i < 2; ++i) show(out, "결정: ", &s->decisions[i]);
-    for (unsigned i = 0; i < 2; ++i) show(out, "할 일: ", &s->tasks[i]);
+    for (unsigned i = 0; i < 2; ++i) show(out, lang->decision_label, &s->decisions[i]);
+    for (unsigned i = 0; i < 2; ++i) show(out, lang->task_label, &s->tasks[i]);
 }
 
 size_t note_text(char *dst, size_t capacity, const uint8_t *data, size_t size,
-                 bool full, bool *truncated)
+                 bool full, unsigned language, bool *truncated)
 {
     if (truncated) *truncated = size != 0;
     if (!dst || !capacity) return 0;
     dst[0] = '\0';
     if (!size || !data || !valid(data, size)) return 0;
+    if (language >= LANG_COUNT) language = LANG_KO;
 
     const uint8_t *end = data + size;
     const uint8_t *next[2] = {data, data};
     for (unsigned i = 0; i < 2; ++i)
         while (next[i] < end && *next[i] != i) next[i] = after(next[i]);
     output_t out = {dst, 0, capacity, false};
-    summary_t summary = {.midpoint = data + size / 2};
+    summary_t summary = {.midpoint = data + size / 2, .language = language};
     while (!out.cut && (next[USER] < end || next[ASSISTANT] < end)) {
         unsigned role = next[USER] < next[ASSISTANT] ? USER : ASSISTANT;
         reader_t r = turn(&next[role], end);
         if (full) {
-            emit(&out, labels[role], r, SIZE_MAX);
+            emit(&out, languages[language].role[role], r, SIZE_MAX);
         } else {
             if (role == USER) close_pair(&summary);
             scan(&summary, r);

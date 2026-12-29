@@ -136,6 +136,7 @@ static void refresh_profile(void)
     memcpy(w->ssid,profile->ssid,sizeof(w->ssid));
     memcpy(w->saved_ssid,persisted.ssid,sizeof(w->saved_ssid));
     ui.volume=*volume;
+    ui.language=profile->language;
 }
 
 void screen_sync(bool wrote_settings)
@@ -172,6 +173,16 @@ void screen_init(live_settings_t *current, bool *stored, unsigned *vol, bool sdk
     printf("P4 UI lcd=%d touch=%d init=%d\n",display,ui.touch_ok,(int)rc);
 }
 
+static bool save_profile(const live_settings_t *next)
+{
+    bool any=next->key[0] || next->ssid[0] || next->language!=LANG_KO;
+    esp_err_t rc=any ? settings_save(next) : settings_erase();
+    if (rc!=ESP_OK) return false;
+    persisted=*next;
+    *saved=any;
+    return true;
+}
+
 // Update only the selected credential. Never implicitly persist temporary USB values.
 static bool store(bool network, const char *key)
 {
@@ -183,14 +194,26 @@ static bool store(bool network, const char *key)
         memset(next.key,0,sizeof(next.key));
         if (key) memcpy(next.key,key,strlen(key));
     }
-    bool any=next.key[0] || next.ssid[0];
-    esp_err_t rc=any ? settings_save(&next) : settings_erase();
-    if (rc==ESP_OK) {
-        persisted=next;
-        *saved=any;
+    bool ok=save_profile(&next);
+    explicit_bzero(&next,sizeof(next));
+    return ok;
+}
+
+static void select_language(void)
+{
+    bool applied=ui.touch_ok && !in_call && !notes_transferring() &&
+                 p4_live_set_language(ui.language);
+    live_settings_t next=persisted;
+    next.language=ui.language;
+    ui.language_error=!applied || !save_profile(&next);
+    if (ui.language_error) {
+        ui.language=profile->language;
+        if (applied) (void)p4_live_set_language(profile->language);
+    } else {
+        profile->language=ui.language;
     }
     explicit_bzero(&next,sizeof(next));
-    return rc==ESP_OK;
+    ui_render(&ui);
 }
 
 static void connect_wifi(uint32_t now)
@@ -324,11 +347,12 @@ static void dispatch(action_t action, uint32_t now)
 {
     switch (action) {
     case NONE: break;
+    case SET_LANGUAGE: select_language(); break;
     case EXPORT_NOTES:
         if (ui.export_panel && ui.touch_ok && !in_call && !p4_live_active() &&
                 (ui.page==SETTINGS || (ui.page==CHAT &&
                    (ui.call==FINISHED || ui.call==INTERRUPTED))))
-            notes_export(ui.page==SETTINGS,ui.export_full,ui.export_hex);
+            notes_export(ui.page==SETTINGS,ui.export_full,ui.export_hex,ui.language);
         break;
     case CANCEL_NOTES:
         notes_cancel();

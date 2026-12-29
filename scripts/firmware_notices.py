@@ -65,7 +65,7 @@ def main(output):
     include("libpeer", read(PEER / "LICENSE.libpeer"))
     for name in ("libsrtp", "usrsctp", "mbedtls"):
         include(name, read(PEER / "licenses" / ("LICENSE." + name)))
-    include("Noto Sans KR", read(ROOT / "docs/NotoSansKR-OFL.txt"))
+    include("Noto Sans KR, JP and SC", read(ROOT / "docs/NotoSansKR-OFL.txt"))
     qr = read(ROOT / "vendor/qrcodegen/qrcodegen.c").split("*/", 1)[0]
     include("QR Code generator", qr + "*/")
 

@@ -12,4 +12,5 @@ bool keyboard_success(void);
 unsigned keyboard_progress(void);
 void keyboard_cancel(void);
 // Called only by the physical confirmation dialog. The worker owns a separate copy.
-bool keyboard_start(const uint8_t *data, size_t size, bool sample, bool full, bool hex);
+bool keyboard_start(const uint8_t *data, size_t size, bool sample, bool full, bool hex,
+                    unsigned language);

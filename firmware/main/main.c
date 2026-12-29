@@ -19,6 +19,7 @@
 #include "p4_notes.h"
 #include "p4_keyboard.h"
 #include "settings.h"
+#include "language.h"
 #include "wifi.h"
 
 #if !CONFIG_IDF_TARGET_ESP32P4 || !CONFIG_ESP32P4_SELECTS_REV_LESS_V3 || !CONFIG_SPIRAM || !CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG
@@ -65,7 +66,7 @@ static bool field(char **cursor, char *dest, size_t size, char end)
 static esp_err_t configure(char *args)
 {
     if (!radio_ok || !sdk_ok) return ESP_ERR_INVALID_STATE;
-    live_settings_t tmp = {0};
+    live_settings_t tmp = {.language=profile.language};
     esp_err_t rc = ESP_ERR_INVALID_ARG;
     if (field(&args, tmp.ssid, sizeof(tmp.ssid), ' ') &&
         field(&args, tmp.password, sizeof(tmp.password), ' ') &&
@@ -145,6 +146,7 @@ static void command(char *s)
     } else if (!strcmp(s, "FORGET")) {
         p4_wifi_disconnect();
         p4_live_set_key(NULL);
+        (void)p4_live_set_language(LANG_KO);
         explicit_bzero(&profile, sizeof(profile));
         esp_err_t rc = settings_erase();
         if (!rc) { saved=false; screen_sync(true); }
@@ -206,6 +208,7 @@ static void controller(void *unused)
     sdk_ok = sdk == ESP_OK;
     esp_err_t load = settings_load(&profile);
     saved = load == ESP_OK;
+    if (sdk_ok) (void)p4_live_set_language(profile.language);
     if (saved && sdk_ok && profile.key[0]) (void)p4_live_set_key(profile.key);
     if (saved && radio_ok && profile.ssid[0]) (void)p4_wifi_connect(profile.ssid, profile.password);
     screen_init(&profile,&saved,&volume,sdk_ok);

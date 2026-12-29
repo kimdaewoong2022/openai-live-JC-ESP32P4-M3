@@ -1,5 +1,6 @@
 #pragma once
 #include "guition_wifi.h"
+#include "language.h"
 #include "live_transcript.h"
 #include <stdint.h>
 #include <stdbool.h>
@@ -9,7 +10,8 @@ enum { SIDE = 480, HEIGHT = 800 };
 typedef enum {
     HOME, SETTINGS, CHAT, PREVIEW,
     WIFI_LIST, WIFI_PASSWORD, WIFI_FORGET,
-    API_KEYS, API_INPUT, API_QR, API_CERT, API_CONFIRM, API_DELETE, API_STORAGE
+    API_KEYS, API_INPUT, API_QR, API_CERT, API_CONFIRM, API_DELETE, API_STORAGE,
+    LANGUAGE
 } page_t;
 typedef enum { CHECKING, PASSED, FAILED } check_t;
 typedef enum { UNSET, JOINING, SYNCING, READY, OFFLINE, CLOCK_ERROR } ui_net_t;
@@ -29,6 +31,9 @@ typedef struct {
     check_t sdk;
     bool touch_ok, pressed, stroke, dragging_volume;
     unsigned theme, duration;
+    unsigned language;
+    page_t language_return;
+    bool language_error;
     int start_x, start_y;
     int top, bottom; // dirty rows, inclusive top and exclusive bottom
 
@@ -72,7 +77,7 @@ typedef struct {
 typedef enum {
     NONE, CALL, HANG_UP, MUTE_MIC, UNMUTE_MIC,
     SCAN_WIFI, JOIN_WIFI, FORGET_WIFI, START_QR, STOP_QR, SAVE_KEY, SAVE_USB_KEY, DELETE_KEY,
-    PLAY_TONE, VOLUME_CHANGE, EXPORT_NOTES, CANCEL_NOTES
+    PLAY_TONE, VOLUME_CHANGE, EXPORT_NOTES, CANCEL_NOTES, SET_LANGUAGE
 } action_t;
 // JOIN_WIFI exposes the input only until the network task has copied the request.
 void ui_wifi_submitted(ui_t *ui, bool accepted);

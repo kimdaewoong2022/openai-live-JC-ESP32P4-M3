@@ -17,7 +17,7 @@ The original notices and licenses in vendor/openai-live-esp32, including
 its NOTICE, THIRD_PARTY_NOTICES.md, packages/peer/NOTICE, LICENSE.libpeer,
 and the licenses under packages/peer/licenses, remain applicable.
 
-Noto Sans KR font data, subset and rasterized for the display
+Noto Sans KR, JP and SC font data, subset and rasterized for the display
 Copyright 2014-2021 Adobe (http://www.adobe.com/), with Reserved Font Name 'Source'
 SIL Open Font License 1.1, see docs/NotoSansKR-OFL.txt.
 

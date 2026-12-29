@@ -118,12 +118,12 @@ export_state_t notes_state(bool sample)
     return sample==test_result ? result : EXPORT_READY;
 }
 
-void notes_export(bool sample,bool full,bool hex)
+void notes_export(bool sample,bool full,bool hex,unsigned language)
 {
     export_state_t state=notes_state(sample);
     if ((state!=EXPORT_READY && state!=EXPORT_SENT && state!=EXPORT_ERROR) ||
         epoch!=keyboard_epoch() || archive.open) return;
     test_result=sample;
     result=keyboard_start(sample ? NULL : archive.data,sample ? 0 : archive.used,
-                          sample,full,hex) ? EXPORT_SENDING : EXPORT_ERROR;
+                          sample,full,hex,language) ? EXPORT_SENDING : EXPORT_ERROR;
 }

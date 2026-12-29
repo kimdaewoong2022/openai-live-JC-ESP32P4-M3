@@ -18,4 +18,4 @@ bool notes_transferring(void);
 unsigned notes_progress(void);
 void notes_cancel(void);
 // Only the physical confirmation gesture calls this function.
-void notes_export(bool sample, bool full, bool hex);
+void notes_export(bool sample, bool full, bool hex, unsigned language);

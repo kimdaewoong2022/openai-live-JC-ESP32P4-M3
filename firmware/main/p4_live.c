@@ -1,4 +1,5 @@
 #include "p4_live.h"
+#include "language.h"
 #include "p4_notes.h"
 #include <stdatomic.h>
 #include <stdint.h>
@@ -12,9 +13,42 @@
 #include "p4_audio.h"
 #include "wifi.h"
 
-// The pinned adapter retains the key pointer. Only change the buffer while the
-// controller is idle. Never enable background signaling or automatic retries.
+// The adapter copies the pointers at init and reads their contents when a call
+// starts. Keep the buffers at fixed addresses and change them only while idle.
+// Never enable background signaling or automatic retries.
 static char api_key[512];
+typedef struct {
+    char instructions[256];
+    char responses[128];
+} prompts_t;
+static prompts_t prompts;
+static const prompts_t languages[LANG_COUNT] = {
+    [LANG_KO] = {
+        "사용자의 음성은 한국어(ko)입니다. 한국어 존댓말로 자연스럽게 대화하세요. "
+        "요청이 없으면 듣기 쉽게 한두 문장으로 간결하게 답하세요.",
+        "한국어로 질문에 정확하고 간결하게 답하세요.",
+    },
+    [LANG_EN] = {
+        "The user speaks English (en). Speak naturally in English. "
+        "Keep answers to one or two sentences unless asked for more detail.",
+        "Answer questions accurately and concisely in English.",
+    },
+    [LANG_JA] = {
+        "ユーザーは日本語(ja)で話します。自然で丁寧な日本語で話してください。"
+        "詳しい説明を求められない限り、一、二文で簡潔に答えてください。",
+        "質問には日本語で正確かつ簡潔に答えてください。",
+    },
+    [LANG_ZH] = {
+        "用户说普通话(zh)。请用自然的普通话交流，文字使用简体中文。"
+        "除非用户要求详细说明，否则请用一两句话简明回答。",
+        "请用简体中文准确、简洁地回答问题。",
+    },
+    [LANG_ES] = {
+        "El usuario habla español (es). Habla con naturalidad en español. "
+        "Responde en una o dos frases salvo que te pidan más detalles.",
+        "Responde a las preguntas en español con precisión y brevedad.",
+    },
+};
 static bool initialized, online, session, listening, standby;
 static atomic_bool media_allowed, mic_muted;
 static atomic_uint mic_peak, speaker_peak;
@@ -100,15 +134,15 @@ static esp_err_t write_audio(void *ctx, const int16_t *pcm, size_t count)
 esp_err_t p4_live_init(void)
 {
     if (initialized) return ESP_ERR_INVALID_STATE;
+    if (!prompts.instructions[0]) prompts = languages[LANG_KO];
     // Server event payloads may contain user text. Only publish the locally
     // selected states and numeric counters below.
     esp_log_level_set("LiveVoice", ESP_LOG_NONE);
     static const live_esp32_config_t config = {
         .api_key = api_key,
         .responses_model = "gpt-6-luna",
-        .responses_instructions = "한국어로 질문에 정확하고 간결하게 답하세요.",
-        .instructions = "한국어 존댓말로 자연스럽게 대화하세요. 음성으로 듣기 쉽게 "
-                        "요청이 없으면 한두 문장으로 간결하게 답하세요.",
+        .responses_instructions = prompts.responses,
+        .instructions = prompts.instructions,
         .wake_on_speech = true,
         .idle_timeout_s = 30,
         .audio_open = p4_audio_open,
@@ -171,6 +205,13 @@ void p4_live_health(void)
 bool p4_live_has_key(void)
 {
     return api_key[0] != 0;
+}
+
+bool p4_live_set_language(unsigned language)
+{
+    if (language >= LANG_COUNT || p4_live_active()) return false;
+    prompts = languages[language];
+    return true;
 }
 
 esp_err_t p4_live_set_key(const char *key)

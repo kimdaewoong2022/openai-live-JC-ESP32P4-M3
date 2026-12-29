@@ -18,7 +18,7 @@ set(EXTRA_COMPONENT_DIRS "${root}/components/guition_phone" "${sdk}/live" "${sdk
 list(APPEND EXTRA_COMPONENT_DIRS "${registry}/espressif__esp_hosted" "${registry}/espressif__esp_wifi_remote"
     "${registry}/espressif__esp_tinyusb" "${registry}/espressif__tinyusb")
 set(COMPONENTS espressif__tinyusb main)
-set(PROJECT_VER "1.5.0")
+set(PROJECT_VER "1.6.0")
 include($ENV{IDF_PATH}/tools/cmake/project.cmake)
 project(jc_p4_live)
 

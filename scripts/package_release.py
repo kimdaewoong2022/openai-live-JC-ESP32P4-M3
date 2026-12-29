@@ -12,7 +12,7 @@ sys.path.insert(0, str(ROOT))
 import install
 
 DIST = ROOT / "installer/dist"
-VERSION = "1.5.0"
+VERSION = "1.6.0"
 NAME = "OpenAI-Live-JC-ESP32P4-M3-v" + VERSION
 
 

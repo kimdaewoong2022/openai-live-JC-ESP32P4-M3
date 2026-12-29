@@ -2,13 +2,13 @@
 
 **English** · [한국어 안내서](README.ko.md) · [Build and test notes](docs/DEVELOPMENT.md) · [Apache-2.0](LICENSE)
 
-Turn a GUITION JC-ESP32P4-M3-DEV into a Korean voice assistant. Tap the screen to start speaking, follow both sides of the conversation in Korean, then have the board type a summary or the transcript into the text field you choose.
+Choose one of five conversation languages on a GUITION JC-ESP32P4-M3-DEV. Speak with OpenAI Live, follow both sides of the conversation in real time and send a summary or the full transcript to the active text field on a Mac.
 
-**Author** [kimdaewoong2022](https://github.com/kimdaewoong2022) · **Firmware** 1.5.0 · **Built with** [OpenAI Live SDK for ESP32](https://github.com/openai/openai-live-esp32)
+**Author** [kimdaewoong2022](https://github.com/kimdaewoong2022) · **Firmware** 1.6.0 · **Built with** [OpenAI Live SDK for ESP32](https://github.com/openai/openai-live-esp32)
 
-보드에서 한국어로 대화하고 실시간 자막을 확인하세요. 대화를 마치면 USB 키보드로 요약이나 전체 대화를 입력할 수 있습니다. [한국어 설치 및 사용 방법](README.ko.md)
+한국어를 포함한 5개 언어로 대화하고 실시간 자막을 확인하세요. 대화를 마치면 USB 키보드로 요약이나 전체 대화를 입력할 수 있습니다. [한국어 설치 및 사용 방법](README.ko.md)
 
-**[Install without development tools](#quick-install)** · [Installer ZIP](https://github.com/kimdaewoong2022/openai-live-JC-ESP32P4-M3/releases/download/v1.5.0/OpenAI-Live-JC-ESP32P4-M3-v1.5.0-installer.zip) · [GitHub Releases](https://github.com/kimdaewoong2022/openai-live-JC-ESP32P4-M3/releases/tag/v1.5.0)
+**[Install without development tools](#quick-install)** · [Installer ZIP](https://github.com/kimdaewoong2022/openai-live-JC-ESP32P4-M3/releases/download/v1.6.0/OpenAI-Live-JC-ESP32P4-M3-v1.6.0-installer.zip) · [GitHub Releases](https://github.com/kimdaewoong2022/openai-live-JC-ESP32P4-M3/releases/tag/v1.6.0)
 
 ## Photos of the device
 
@@ -26,6 +26,17 @@ The top row shows the home screen with the external speaker on the left and a co
 
 These are captures from the firmware renderer using synthetic dialogue and network names. The on-device menus are in Korean. [Watch the conversation animation](docs/screens/motion-chat.gif).
 
+## Choose a conversation language
+
+| Home | Language picker | Japanese caption preview |
+|:---:|:---:|:---:|
+| ![Home with the language shortcut](docs/screens/home.png) | ![Five conversation languages](docs/screens/language.png) | ![Japanese captions on the board](docs/screens/preview-ja.png) |
+
+1. Tap **대화 언어** on the home screen or in **설정** (Settings). Choose [한국어](docs/screens/preview.png) (default), [English](docs/screens/preview-en.png), [日本語](docs/screens/preview-ja.png), [简体中文](docs/screens/preview-zh.png) (Mandarin) or [Español](docs/screens/preview-es.png), then tap **완료** (Done). The board remembers the selection across restarts.
+2. Try **자막 미리보기** to see a sample without using the microphone or the network. Tap **대화 시작** to start a real conversation in the selected language. End an active conversation before switching.
+
+The menus stay in Korean. The choice guides spoken replies and delegated answers. Captions reflect the speech recognized by the service and are not translated automatically. The display covers modern Hangul, kana, common Japanese and simplified Chinese characters and accented Spanish letters. Rare characters may appear as squares. Shared Chinese and Japanese characters use Japanese glyph shapes.
+
 ## Hardware
 
 The reference unit has an ESP32-P4 revision 1.3, 16 MiB flash, 32 MiB PSRAM, a 480 × 800 portrait display, GT911 touch, an ES8311 audio codec and an ESP32-C6 Wi-Fi companion. Connect a compatible speaker to **CN1**. The firmware uses the built-in microphone and 24 kHz mono audio.
@@ -39,14 +50,14 @@ Use one data cable. Move it to USB3 **before** starting a conversation if you pl
 
 ## Quick install
 
-**[Download the v1.5.0 installer ZIP](https://github.com/kimdaewoong2022/openai-live-JC-ESP32P4-M3/releases/download/v1.5.0/OpenAI-Live-JC-ESP32P4-M3-v1.5.0-installer.zip)** · [Release notes and checksums](https://github.com/kimdaewoong2022/openai-live-JC-ESP32P4-M3/releases/tag/v1.5.0)
+**[Download the v1.6.0 installer ZIP](https://github.com/kimdaewoong2022/openai-live-JC-ESP32P4-M3/releases/download/v1.6.0/OpenAI-Live-JC-ESP32P4-M3-v1.6.0-installer.zip)** · [Release notes and checksums](https://github.com/kimdaewoong2022/openai-live-JC-ESP32P4-M3/releases/tag/v1.6.0)
 
 Use this for the first installation on a **JC-ESP32P4-M3-DEV** with the original vendor firmware, ESP32-P4 rev **1.3**, 16 MiB flash and the [supported partition layout](install.py). The ZIP includes the firmware. You only need desktop Chrome or Edge with Web Serial and a USB data cable. No terminal, Python, ESP-IDF or API key is needed to install.
 
 1. Extract the **installer ZIP** and open `install.html` in Chrome or Edge. On the release page, choose the file ending in `-installer.zip` under **Assets**. The *Source code* downloads are for developers.
 2. Close serial monitors, disconnect other ESP boards and connect this board to **USB2**. Click **Connect & back up** and select the Espressif USB Serial/JTAG port. The board will enter download mode.
 3. Click **Save backup**. Store `before-live.bin` (16 MiB) in a private folder, then click **Choose saved backup** and select that same file. The installer checks the saved copy locally before it enables writing. Keep it for recovery. It can contain passwords.
-4. Click **Install firmware 1.5.0**. Keep the tab open and the cable connected until **Installation complete**. The installer writes the app at `0x20000` and checks the whole flash before rebooting. If needed, press RESET once **after** verification.
+4. Click **Install firmware 1.6.0**. Keep the tab open and the cable connected until **Installation complete**. The installer writes the app at `0x20000` and checks the whole flash before rebooting. If needed, press RESET once **after** verification.
 5. When the home screen appears, [set up Wi-Fi and your own API key](#first-conversation). The installer works offline and never asks for credentials.
 
 **If the port is missing**, check the cable and USB2 connector, then close other serial tools. If needed, hold BOOT, tap RESET, release BOOT and reconnect. If the board or layout check fails, stop. Do not erase the flash or change security settings. After an interrupted write, keep the original backup and seek recovery help before trying another write.
@@ -56,7 +67,7 @@ Use this for the first installation on a **JC-ESP32P4-M3-DEV** with the original
 <details>
 <summary>Standalone application binary and integrity checks</summary>
 
-[Application .bin](https://github.com/kimdaewoong2022/openai-live-JC-ESP32P4-M3/releases/download/v1.5.0/OpenAI-Live-JC-ESP32P4-M3-v1.5.0.bin) · [SHA-256 checksums](https://github.com/kimdaewoong2022/openai-live-JC-ESP32P4-M3/releases/download/v1.5.0/SHA256SUMS.txt) · [Third-party notices](https://github.com/kimdaewoong2022/openai-live-JC-ESP32P4-M3/releases/download/v1.5.0/THIRD-PARTY-NOTICES.txt)
+[Application .bin](https://github.com/kimdaewoong2022/openai-live-JC-ESP32P4-M3/releases/download/v1.6.0/OpenAI-Live-JC-ESP32P4-M3-v1.6.0.bin) · [SHA-256 checksums](https://github.com/kimdaewoong2022/openai-live-JC-ESP32P4-M3/releases/download/v1.6.0/SHA256SUMS.txt) · [Third-party notices](https://github.com/kimdaewoong2022/openai-live-JC-ESP32P4-M3/releases/download/v1.6.0/THIRD-PARTY-NOTICES.txt)
 
 The binary is for the **7 MiB factory app slot at `0x20000`** on the supported layout. Never write it at `0x0`. It contains no bootloader, partition table or original vendor data. The ZIP embeds the identical binary. Compare the SHA-256 of your downloaded file against the matching line in `SHA256SUMS.txt`. The bundled audio codec is for use with Espressif products only. Keep the notices with the firmware.
 
@@ -87,7 +98,7 @@ python install.py preflight
 python install.py install
 ```
 
-Type `JC-ESP32P4-M3-DEV` when prompted. The installer checks the full 16 MiB image and writes only within the 7 MiB app slot at `0x20000`. Keep the entire private `backups/` directory for updates and recovery. For an update, rebuild, verify the existing backup and run the two installer commands again.
+Type `JC-ESP32P4-M3-DEV` when prompted. The installer checks the full 16 MiB image and writes only within the 7 MiB app slot at `0x20000`. Keep the entire private `backups/` directory for updates and recovery. For an update, rebuild, verify the existing backup and run the two installer commands again. Version 1.6.0 reads 1.5.0 settings and defaults to Korean. After saving a new preference, older firmware cannot read the new settings format.
 
 ## First conversation
 
@@ -98,7 +109,7 @@ Type `JC-ESP32P4-M3-DEV` when prompted. The installer checks the full 16 MiB ima
 1. Open **설정 → Wi-Fi** and join a 2.4 GHz WPA2/WPA3 personal network. Wait for **연결됨**.
 2. Open **설정 → OpenAI API 키**. Enter your own key directly or pair a phone on the same trusted network. The one-time QR code expires after five minutes. Compare the full SHA-256 certificate fingerprint on the phone and board before entering a key. If you cannot verify it, use direct entry. Confirm the submitted key on the board.
 3. Try **자막 미리보기** for offline demo captions or **설정 → 스피커와 마이크 검사** to test audio.
-4. Tap **대화 시작**, wait for **듣는 중** and speak. **나** labels your words and **AI** labels replies. Scroll back through captions, adjust volume or tap **마이크 끄기** to mute. Tap **대화 종료** to finish.
+4. Tap **대화 시작**, wait for **듣는 중** and speak. In Korean, **나** labels your words and **AI** labels replies. Scroll back through captions, adjust volume or tap **마이크 끄기** to mute. Tap **대화 종료** to finish.
 
 A live session sends microphone audio to OpenAI and may incur API charges. You need access to the models used by the [Live configuration](firmware/main/p4_live.c). Model availability and speech recognition can affect the result.
 
@@ -109,7 +120,7 @@ A live session sends microphone audio to OpenAI and may incur API charges. You n
 | ![Export action on an ended conversation](docs/screens/export-ready.png) | ![Progress and stop button](docs/screens/export-progress.png) | ![Disabled export button](docs/screens/export-offline.png) |
 
 1. Before leaving the end screen, tap **대화 내용 출력**. Select **요약** for highlights or **전체 대화** for all available captions.
-2. Match the board and Mac input sources. **두벌식** uses Korean two-set and spells Latin letters as Korean letter names. For mixed Korean and English, select **Unicode Hex Input** on both devices.
+2. For English, Japanese, Mandarin or Spanish, select **Unicode Hex Input** on the Mac. The board uses this input method and defaults to the full transcript. In Korean, **두벌식** uses Korean two-set and spells Latin letters as Korean letter names. Choose **Unicode Hex Input** on both devices to preserve mixed text.
 3. Click the intended text field, then tap **입력 시작** on the board. Keep focus there until typing finishes. **입력 중지** stops future keystrokes. Retrying starts from the beginning.
 
 The button is disabled without a connected USB3 keyboard host or captions. The board cannot see the focused app. Avoid terminals and password fields. Output is one line with ` / ` between turns and no Enter or Tab. Test first in a blank editor via [설정 → USB 키보드 테스트](docs/screens/export-test.png) using `한글 입력 123`.
@@ -124,4 +135,4 @@ The button is disabled without a connected USB3 keyboard host or captions. The b
 
 This independent port uses the [OpenAI Live SDK for ESP32](https://github.com/openai/openai-live-esp32) at [4d7aacd](https://github.com/openai/openai-live-esp32/tree/4d7aacd963479d09f14b685946e8e4d0c42b8fa2). The [included subset](vendor/openai-live-esp32) contains board-specific caption, playout and transport changes. See [NOTICE](NOTICE), the [SDK notices](vendor/openai-live-esp32/NOTICE) and [third-party licenses](vendor/openai-live-esp32/THIRD_PARTY_NOTICES.md).
 
-Original port code © 2026 kimdaewoong2022, licensed under [Apache-2.0](LICENSE). The [Noto Sans KR glyphs](docs/NotoSansKR-OFL.txt), [Nayuki QR generator](vendor/qrcodegen/qrcodegen.c) and other third-party works retain their own licenses.
+Original port code © 2026 kimdaewoong2022, licensed under [Apache-2.0](LICENSE). The [Noto Sans KR, JP and SC glyphs](docs/NotoSansKR-OFL.txt), [Nayuki QR generator](vendor/qrcodegen/qrcodegen.c) and other third-party works retain their own licenses.

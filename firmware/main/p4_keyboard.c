@@ -151,13 +151,14 @@ static void sender(void *unused)
     vTaskDelete(NULL);
 }
 
-bool keyboard_start(const uint8_t *data,size_t size,bool sample,bool full,bool hex)
+bool keyboard_start(const uint8_t *data,size_t size,bool sample,bool full,bool hex,
+                    unsigned language)
 {
     if (keyboard_busy() || !keyboard_connected()) return false;
     const char *test="한글 입력 123";
     size_t capacity=sample ? strlen(test)+1 : full ? size+64 : 4096;
     job.generation=keyboard_epoch();
-    job.hex=hex;
+    job.hex=hex || language!=LANG_KO;
     job.text=heap_caps_malloc(capacity,MALLOC_CAP_SPIRAM|MALLOC_CAP_8BIT);
     if (!job.text) return false;
     bool truncated=false;
@@ -165,7 +166,7 @@ bool keyboard_start(const uint8_t *data,size_t size,bool sample,bool full,bool h
         job.bytes=strlen(test);
         memcpy(job.text,test,job.bytes+1);
     } else {
-        job.bytes=note_text(job.text,capacity,data,size,full,&truncated);
+        job.bytes=note_text(job.text,capacity,data,size,full,language,&truncated);
     }
     atomic_store(&progress,0);
     atomic_store(&success,false);
