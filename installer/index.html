@@ -1,0 +1,387 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<meta name="color-scheme" content="dark">
+<link rel="icon" href="data:,">
+<title data-ko="OpenAI Live · 오프라인 설치">OpenAI Live · Offline installer</title>
+<style>
+* { box-sizing: border-box }
+:root {
+  --ink: #f3f7ff;
+  --mint: #66f1d9;
+  --dim: #afc0d5;
+  --line: #2a394c;
+  background: #080c16;
+  color: var(--ink);
+  font: 16px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  letter-spacing: -.012em;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+body { margin: 0; padding: 24px; min-height: 100svh; display: grid; place-items: center }
+.shell { width: 100%; max-width: 960px; min-width: 0 }
+[hidden], :lang(en) > .ko, :lang(ko) > .en { display: none !important }
+header, .brand, footer, button, .button, .actions, .reading, .steps, .steps li { display: flex; align-items: center }
+header, .reading { justify-content: space-between; gap: 12px }
+header { margin-bottom: 24px }
+.brand { gap: 10px; font-size: 21px; letter-spacing: -.04em; font-weight: 700 }
+.brand small { margin-left: 6px; padding-left: 16px; border-left: 1px solid var(--line); font-size: 14px; font-weight: 500; line-height: 1.4; color: var(--dim); letter-spacing: normal }
+svg { display: block; flex: none }
+.icon { width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round }
+.brand svg, footer svg, .tips svg { color: var(--mint) }
+button, .button {
+  appearance: none; font: inherit; font-weight: 650; line-height: 1.3; gap: 10px;
+  background: var(--mint); color: #041a21; justify-content: center;
+  text-decoration: none; cursor: pointer; text-align: center;
+  border: 1px solid transparent; border-radius: 13px;
+  min-height: 52px; padding: 12px 17px;
+}
+button:hover:not(:disabled), .button:hover { filter: brightness(1.08) }
+button:disabled { opacity: .55; cursor: default }
+:focus-visible, .picker:focus-within { outline: 3px solid #fff; outline-offset: 4px }
+h1:focus { outline: none }
+.languages { display: flex; padding: 3px; border-radius: 12px; background: #121b2a; border: 1px solid var(--line) }
+.languages button { font-size: 13px; border-radius: 8px; padding: 6px 12px; min-height: 32px; background: transparent; color: var(--dim) }
+.languages [aria-pressed="true"] { color: white; background: #2b3b50 }
+main { display: grid; grid-template-columns: 36% 64%; background: #111a29; border: 1px solid var(--line); border-radius: 26px; overflow: hidden }
+.device {
+  display: flex; flex-direction: column; justify-content: center; align-items: center;
+  background: radial-gradient(ellipse at 50% 31%, #15324b 0, transparent 62%), #0d1421;
+  padding: 32px 24px; text-align: center;
+}
+.preview { width: 208px; max-width: 100%; margin: 0 0 18px }
+.device strong { letter-spacing: .01em; font-size: 18px }
+.spec { margin: 3px 0 13px; color: var(--mint); font: 13px/1.6 ui-monospace, monospace }
+p { color: var(--dim); margin: 0 }
+.device p { font-size: 14px; max-width: 244px; text-wrap: balance }
+.workflow { padding: clamp(24px, 5vw, 50px); min-height: 530px; display: flex; flex-direction: column }
+ol, ul { list-style: none; padding: 0; margin: 0 }
+.steps { gap: 12px; margin-bottom: 40px }
+.steps li { gap: 9px; font-size: 14px; color: #99aabe; font-weight: 600 }
+.steps li:not(:last-child) { flex: 1 }
+.steps li:not(:last-child)::after { content: ""; display: block; height: 1px; background: #35455a; flex: 1; margin-left: 3px }
+.steps b { width: 26px; height: 26px; border-radius: 50%; display: grid; place-content: center; border: 1px solid #526178; font-size: 13px }
+.steps [aria-current], .steps .done { color: var(--mint) }
+.steps [aria-current] b { background: var(--mint); color: #0d1421; border-color: var(--mint) }
+.steps .done b { border-color: var(--mint); font-size: 0 }
+.steps .done b::before { content: "✓"; font-size: 14px }
+.version { font-size: 13px; font-weight: 600; color: var(--mint); letter-spacing: .025em }
+h1 { font-size: clamp(27px, 3.3vw, 34px); letter-spacing: -.045em; line-height: 1.24; margin: 7px 0 22px; text-wrap: balance }
+.stage { display: flex; flex-direction: column; flex: 1; gap: 16px }
+.tips { display: grid; gap: 15px }
+.tips li { display: flex; align-items: flex-start; gap: 14px; color: var(--dim) }
+.tips svg { margin-top: 3px }
+strong, .reading { color: var(--ink); font-weight: 650 }
+.actions { gap: 12px; flex-wrap: wrap; margin-top: auto; padding-top: 14px }
+.actions > * { flex: 1 1 auto }
+.secondary { background: #1b283b; color: var(--ink); border-color: #40536e }
+.picker { position: relative; overflow: hidden }
+.picker input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer }
+#disconnect { background: none; min-height: 36px; margin-top: 10px; padding: 6px 12px; font-size: 14px; color: var(--dim); align-self: center }
+.note { display: flex; align-items: flex-start; gap: 10px; color: #ffdb9c; font-size: 14px }
+.note svg { margin-top: 1px }
+.reading { font-size: 15px }
+#percent { color: var(--mint); font-variant-numeric: tabular-nums }
+progress { width: 100%; height: 8px; appearance: none; border: 0; border-radius: 8px; overflow: hidden; accent-color: var(--mint) }
+progress::-webkit-progress-bar { background: var(--line) }
+progress::-webkit-progress-value { background: var(--mint); border-radius: 8px }
+#reason { color: #ffb8ac; white-space: pre-line }
+footer { justify-content: center; gap: 9px; color: var(--dim); font-size: 13px; margin-top: 20px }
+footer svg.icon { width: 17px; height: 17px }
+@media (max-width: 810px) {
+  .workflow { padding: 30px }
+  .device { padding: 24px 16px }
+  .steps { gap: 8px; margin-bottom: 30px }
+}
+@media (max-width: 700px) {
+  body { padding: 20px 14px; place-items: start center }
+  .shell { max-width: 530px }
+  .brand { font-size: 18px; gap: 6px }
+  .brand small { display: none }
+  header { margin-bottom: 18px }
+  .languages button { padding: 6px 9px }
+  main { grid-template-columns: 100%; border-radius: 20px }
+  .device { padding: 18px 20px; background-position: left; align-items: flex-start; text-align: left }
+  .device p { max-width: none; font-size: 13px }
+  .device strong { font-size: 16px }
+  .preview { display: none }
+  .spec { margin: 0 0 4px }
+  .workflow { min-height: 0; padding: 24px 20px }
+  .steps { margin-bottom: 24px }
+  .steps li { gap: 6px; font-size: 13px }
+  .steps b { width: 22px; height: 22px; font-size: 12px }
+  .stage { font-size: 15px }
+  footer { align-items: flex-start; padding: 0 6px; margin-top: 15px }
+  footer svg { margin-top: 2px }
+}
+@media (max-width: 374px) {
+  .brand svg { display: none }
+  .languages button { padding: 6px }
+  .steps li:not(:last-child)::after { display: none }
+  .actions > * { width: 100% }
+}
+</style>
+</head>
+<body>
+<div class="shell">
+  <header>
+    <div class="brand">
+      <svg width="29" height="29" viewBox="0 0 30 30" fill="none" stroke="currentColor" stroke-width="3.6" stroke-linecap="round" aria-hidden="true"><path d="M3 12v6m6-11v16m6-20v24m6-20v16m6-11v6"/></svg>
+      OpenAI Live <small data-ko="오프라인 설치">Offline installer</small>
+    </div>
+    <div class="languages">
+      <button lang="ko" type="button">한국어</button>
+      <button lang="en" type="button">English</button>
+    </div>
+  </header>
+  <main>
+    <aside class="device">
+      <svg class="preview" viewBox="0 0 208 290" aria-hidden="true">
+        <defs>
+          <linearGradient id="frame" x2=".8" y2="1">
+            <stop stop-color="#a3bed3"/><stop offset=".36" stop-color="#3d5573"/><stop offset=".8" stop-color="#233348"/><stop offset="1" stop-color="#6d8ca8"/>
+          </linearGradient>
+          <radialGradient id="orb" cx=".35" cy=".28" r=".83">
+            <stop stop-color="#122c51"/><stop offset=".47" stop-color="#105ca6"/><stop offset=".71" stop-color="#2936c7"/><stop offset=".9" stop-color="#9f55ed"/><stop offset="1" stop-color="#f9dfff"/>
+          </radialGradient>
+          <linearGradient id="rim" x2=".1" y2="1">
+            <stop stop-color="#84fff0"/><stop offset=".54" stop-color="#4fcaff"/><stop offset="1" stop-color="#d990ff"/>
+          </linearGradient>
+          <radialGradient id="glow">
+            <stop stop-color="#50d5ff" stop-opacity=".85"/><stop offset="1" stop-color="#5066ed" stop-opacity="0"/>
+          </radialGradient>
+        </defs>
+        <rect x="20" y="3" width="168" height="284" rx="15" fill="#080d17" stroke="url(#frame)" stroke-width="2"/>
+        <rect x="27" y="12" width="154" height="266" rx="9" fill="#080c18" stroke="#182338"/>
+        <path d="M40 30v4m4-7v10m4-13v16m4-13v10m4-7v4" fill="none" stroke="#66f1d9" stroke-width="2.2" stroke-linecap="round"/>
+        <text x="63" y="36" font-size="11" font-weight="700" fill="#eff5ff">OpenAI Live</text>
+        <circle cx="161" cy="32" r="3" fill="#66f1d9"/>
+        <circle cx="104" cy="113" r="75" fill="url(#glow)"/>
+        <circle cx="104" cy="113" r="47" fill="url(#orb)" stroke="url(#rim)" stroke-width="2"/>
+        <g stroke="url(#rim)" stroke-width="1.5" fill="none">
+          <path d="M57 113C82 27 93 159 130 92Q142 76 150 103M57 113C87 37 92 157 131 95Q144 79 150 103"/>
+          <path d="M57 113C86 47 95 156 133 98Q145 83 150 103M57 113C89 57 94 153 136 100Q147 88 150 103"/>
+          <path d="M57 113C89 71 96 153 136 104Q147 94 150 103M57 113C92 85 97 153 136 109Q147 99 150 104"/>
+          <path d="M57 113C87 100 94 151 136 114Q147 105 150 105M57 113C84 113 98 149 136 119Q147 110 150 107"/>
+          <path d="M58 114Q84 147 116 112T151 113M58 118Q86 151 116 116T151 118M58 122Q86 155 116 120T150 123" opacity=".68"/>
+        </g>
+        <path d="M41 102Q43 91 59 87M149 129Q167 124 168 114" fill="none" stroke="#76aade" stroke-width=".7"/>
+        <circle cx="59" cy="87" r="1.8" fill="white"/><circle cx="149" cy="129" r="1.8" fill="white"/>
+        <text x="104" y="185" font-size="12" font-weight="700" text-anchor="middle" fill="#f3f7ff" lang="ko">무엇이든 물어보세요</text>
+        <rect x="39" y="202" width="130" height="24" rx="8" fill="#1c2839"/>
+        <path d="M49 212h3l4-3v10l-4-3h-3" fill="white"/>
+        <path d="M68 214H156" stroke="#39516b" stroke-width="3" stroke-linecap="round"/>
+        <path d="M68 214H104" stroke="#64f2d9" stroke-width="3" stroke-linecap="round"/>
+        <circle cx="104" cy="214" r="4" fill="white"/>
+        <rect x="39" y="234" width="130" height="29" rx="9" fill="#66f1d9"/>
+        <text x="104" y="252" font-size="11" font-weight="700" text-anchor="middle" fill="#080c18" lang="ko">대화 시작</text>
+      </svg>
+      <strong>JC-ESP32P4-M3-DEV</strong>
+      <span class="spec">ESP32-P4 rev 1.3 · 16 MiB</span>
+      <p data-ko="제조사 출고 펌웨어가 있는 보드의 첫 설치만 지원합니다.">First installation only. The board must have its original vendor firmware.</p>
+    </aside>
+    <section class="workflow">
+      <ol class="steps">
+        <li><b aria-hidden="true">1</b><span data-ko="백업">Back up</span></li>
+        <li><b aria-hidden="true">2</b><span data-ko="검증">Verify</span></li>
+        <li><b aria-hidden="true">3</b><span data-ko="설치">Install</span></li>
+      </ol>
+      <span class="version" data-ko="펌웨어 1.5.0">Firmware 1.5.0</span>
+      <h1 tabindex="-1"></h1>
+      <noscript>Enable JavaScript to continue. 브라우저에서 자바스크립트를 켜 주세요.</noscript>
+      <div class="stage" id="start" hidden>
+        <ul class="tips">
+          <li>
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="14" rx="3"/><path d="M9 21h6m-3-3v3"/></svg>
+            <span data-ko="컴퓨터에서 Chrome 또는 Edge를 사용하세요. 다른 보드는 모두 분리하고 시리얼 모니터를 닫으세요.">Use Chrome or Edge on a desktop computer. Disconnect other boards and close serial monitors.</span>
+          </li>
+          <li>
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 9V3h8v6M6 9h12v4a5 5 0 0 1-5 5h-2a5 5 0 0 1-5-5zm6 9v4"/></svg>
+            <span class="en">Connect a data cable to the board’s <strong>USB2</strong> port. Leave USB3 unplugged.</span>
+            <span class="ko">보드의 <strong>USB2</strong> 단자에 데이터 케이블을 연결하세요. USB3는 비워 두세요.</span>
+          </li>
+          <li>
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v11m-4-4 4 4 4-4M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg>
+            <span data-ko="아래 버튼을 누르고 보드의 시리얼 포트를 선택하세요. 먼저 플래시 16 MiB 전체를 읽습니다.">Choose the board’s serial port when prompted. The installer will read all 16 MiB of flash before any changes.</span>
+          </li>
+        </ul>
+        <div class="actions"><button id="connect" disabled data-ko="연결하고 백업하기">Connect &amp; back up</button></div>
+      </div>
+      <div class="stage" id="save" hidden>
+        <p class="en">Save <strong>before-live.bin</strong> (16 MiB) on this computer. Then select the saved file to check it against the board’s backup.</p>
+        <p class="ko"><strong>before-live.bin</strong> (16 MiB)을 이 컴퓨터에 저장하세요. 저장한 파일을 다시 선택하면 보드에서 읽은 원본과 대조합니다.</p>
+        <p class="note" data-ko="백업에는 비밀번호 등 개인 정보가 포함될 수 있습니다. 복구에 필요하니 안전하게 보관하고 공유하지 마세요.">The backup may contain passwords or other private data. Keep it for recovery and never share it.</p>
+        <div class="actions">
+          <a id="download" class="button" download="before-live.bin" data-ko="백업 저장">Save backup</a>
+          <label class="button picker" hidden>
+            <span data-ko="저장한 백업 선택">Choose saved backup</span>
+            <input id="file" type="file" accept=".bin" disabled>
+          </label>
+        </div>
+      </div>
+      <div class="stage" id="ready" hidden>
+        <p data-ko="저장한 백업이 원본과 일치합니다. 설치하면 이 보드의 제조사 앱을 OpenAI Live로 교체합니다.">The saved file matches the original backup. Installing OpenAI Live will replace the vendor application on this board.</p>
+        <p class="note" data-ko="설치가 끝날 때까지 이 창을 열어 두고 USB2 케이블을 뽑거나 RESET을 누르지 마세요.">Keep this window open and USB2 connected. Do not press RESET during installation.</p>
+        <div class="actions"><button id="install" disabled data-ko="펌웨어 1.5.0 설치">Install firmware 1.5.0</button></div>
+      </div>
+      <div class="stage" id="busy" hidden>
+        <div class="reading"><span id="message" role="status"></span><span id="percent"></span></div>
+        <progress id="progress" max="100" aria-labelledby="message"></progress>
+        <p class="note" data-ko="이 창을 열어 두세요. USB2 케이블을 뽑거나 RESET을 누르지 마세요.">Keep this window open and USB2 connected. Do not press RESET.</p>
+      </div>
+      <div class="stage" id="complete" hidden>
+        <p data-ko="보드에 OpenAI Live가 나타나지 않으면 RESET을 한 번 누르세요.">If OpenAI Live does not appear on the board, press RESET once.</p>
+        <p class="ko"><strong>설정 → Wi-Fi</strong>에서 2.4 GHz 네트워크에 연결하세요. <strong>설정 → OpenAI API 키</strong>에서 키를 등록하고 <strong>대화 시작</strong>을 누르세요.</p>
+        <p class="en">On the board, open <strong lang="ko">설정 → Wi-Fi</strong> to join a 2.4 GHz network. Add your key in <strong lang="ko">설정 → OpenAI API 키</strong>, then tap <strong lang="ko">대화 시작</strong> to talk.</p>
+        <p class="note" data-ko="음성 대화 시 마이크 소리가 OpenAI로 전송되며 API 요금이 발생할 수 있습니다.">Live conversations send microphone audio to OpenAI and may incur API charges.</p>
+      </div>
+      <div class="stage" id="failure" hidden>
+        <p id="reason" role="alert"></p>
+        <p data-ko="백업 파일은 보관하세요. 위 문제를 확인한 뒤 다시 시도하려면 이 창을 닫고 설치 파일을 다시 여세요.">Keep any saved backup. Review the issue above, then close this window and reopen the installer file to try again.</p>
+      </div>
+      <div class="stage" id="unsupported" hidden>
+        <p data-ko="이 컴퓨터에서 Web Serial을 사용할 수 없습니다. 데스크톱용 Chrome 또는 Edge로 설치 파일을 직접 열어 주세요.">Web Serial is unavailable here. Open the installer file directly in Chrome or Edge on a desktop computer.</p>
+      </div>
+      <div class="stage" id="missing" hidden>
+        <p data-ko="펌웨어가 포함된 배포용 HTML 설치 파일을 열어 주세요.">Open the released HTML installer with the firmware included.</p>
+      </div>
+      <button id="disconnect" hidden disabled data-ko="연결 해제">Disconnect</button>
+    </section>
+  </main>
+  <footer>
+    <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 3.5 6v5c0 5 3 8 8.5 11 5.5-3 8.5-6 8.5-11V6L12 2Z"/><path d="m8.5 11.8 2.4 2.4 4.6-4.6"/></svg>
+    <span data-ko="설치는 오프라인으로 진행됩니다. 백업 파일은 이 컴퓨터에서만 처리합니다.">Installation runs offline. Your backup stays on this computer.</span>
+  </footer>
+</div>
+<!--BUNDLE-->
+<script>
+(() => {
+  'use strict'
+  const byId = id => document.getElementById(id)
+  const buttons = document.querySelectorAll('.languages button')
+  const copy = Array.from(document.querySelectorAll('[data-ko]'), node => [node, node.textContent])
+  const heading = document.querySelector('h1')
+  const steps = document.querySelectorAll('.steps li')
+  const file = byId('file')
+  const download = byId('download')
+  const titles = {
+    start: [1, 'Back up your board', '원본 펌웨어 백업'],
+    reading: [1, 'Connecting & backing up', '보드 연결 및 백업 중'],
+    save: [2, 'Save and verify the backup', '백업 저장 및 검증'],
+    verifying: [2, 'Checking the saved file', '저장한 파일 검증 중'],
+    ready: [3, 'Ready to install', '설치 준비 완료'],
+    writing: [3, 'Installing OpenAI Live', 'OpenAI Live 설치 중'],
+    complete: [4, 'Installation complete', '설치 완료'],
+    closing: [0, 'Disconnecting', '연결 해제 중'],
+    failure: [0, 'Installation stopped', '설치를 중단했습니다'],
+    unsupported: [0, 'Web Serial required', 'Web Serial 지원이 필요합니다'],
+    missing: [0, 'Installer bundle required', '배포용 설치 파일이 필요합니다']
+  }
+
+  let state = !navigator.serial ? 'unsupported' : !window.live ? 'missing' : 'start'
+  let backupURL
+  let ko
+
+  function setLanguage(language) {
+    document.documentElement.lang = language
+    ko = language === 'ko'
+    for (const [node, english] of copy) node.textContent = ko ? node.dataset.ko : english
+    for (const button of buttons) button.setAttribute('aria-pressed', button.lang === language)
+    heading.textContent = titles[state][ko ? 2 : 1]
+  }
+
+  function show(next, busy = false) {
+    state = next
+    const [step, enTitle, koTitle] = titles[next]
+    const canClose = next === 'save' || next === 'ready'
+    for (const button of buttons) button.disabled = busy
+    byId('connect').disabled = next !== 'start'
+    byId('install').disabled = next !== 'ready'
+    byId('disconnect').hidden = byId('disconnect').disabled = !canClose
+    file.disabled = file.parentElement.hidden = true
+    download.classList.remove('secondary')
+    for (const stage of document.querySelectorAll('.stage')) {
+      stage.hidden = stage.id !== (busy ? 'busy' : next)
+    }
+    steps.forEach((item, index) => {
+      item.classList.toggle('done', index + 1 < step)
+      if (index + 1 === step) item.setAttribute('aria-current', 'step')
+      else item.removeAttribute('aria-current')
+    })
+    if (busy) {
+      byId('progress').removeAttribute('value')
+      byId('percent').textContent = ''
+      byId('message').textContent = ko ? '잠시 기다려 주세요.' : 'Please wait.'
+    }
+    heading.textContent = ko ? koTitle : enTitle
+    heading.focus({ preventScroll: true })
+  }
+
+  function releaseBackup() {
+    if (backupURL) URL.revokeObjectURL(backupURL)
+    backupURL = null
+    download.removeAttribute('href')
+    file.value = ''
+  }
+
+  async function run(action, task, success) {
+    show(action, true)
+    try {
+      await task((percent, message) => {
+        if (state !== action) return
+        byId('progress').value = percent
+        byId('percent').textContent = Math.round(byId('progress').value) + '%'
+        byId('message').textContent = message
+      })
+      show(success)
+    } catch (error) {
+      releaseBackup()
+      byId('reason').textContent = error.message
+      show('failure')
+    }
+  }
+
+  for (const button of buttons) button.onclick = () => setLanguage(button.lang)
+  byId('connect').onclick = () => {
+    if (state !== 'start') return
+    run('reading', async progress => {
+      const backup = await window.live.connect(progress)
+      backupURL = URL.createObjectURL(backup)
+      download.href = backupURL
+    }, 'save')
+  }
+  download.onclick = event => {
+    if (state !== 'save') return event.preventDefault()
+    download.classList.add('secondary')
+    file.disabled = file.parentElement.hidden = false
+  }
+  file.onchange = () => {
+    const selected = file.files[0]
+    if (state !== 'save' || file.disabled || !selected) return
+    releaseBackup()
+    run('verifying', () => window.live.verify(selected), 'ready')
+  }
+  byId('install').onclick = () => {
+    if (state !== 'ready') return
+    run('writing', progress => window.live.install(progress), 'complete')
+  }
+  byId('disconnect').onclick = () => {
+    if (state !== 'save' && state !== 'ready') return
+    releaseBackup()
+    run('closing', () => window.live.close(), 'start')
+  }
+  window.addEventListener('beforeunload', event => {
+    if (['reading', 'save', 'verifying', 'ready', 'writing', 'closing'].includes(state)) {
+      event.preventDefault()
+      event.returnValue = true
+    }
+  })
+  setLanguage(navigator.language.startsWith('ko') ? 'ko' : 'en')
+  show(state)
+})()
+</script>
+</body>
+</html>

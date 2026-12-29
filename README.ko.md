@@ -6,6 +6,8 @@ GUITION JC-ESP32P4-M3-DEV에서 한국어로 대화하고 나와 AI의 말을 �
 
 **작성자** [kimdaewoong2022](https://github.com/kimdaewoong2022) · **펌웨어** 1.5.0 · **사용한 오픈소스** [OpenAI Live SDK for ESP32](https://github.com/openai/openai-live-esp32)
 
+**[개발 환경 없이 간편 설치](#간편-설치)** · [설치 ZIP 다운로드](https://github.com/kimdaewoong2022/openai-live-JC-ESP32P4-M3/releases/download/v1.5.0/OpenAI-Live-JC-ESP32P4-M3-v1.5.0-installer.zip) · [GitHub Releases](https://github.com/kimdaewoong2022/openai-live-JC-ESP32P4-M3/releases/tag/v1.5.0)
+
 ## 실물 사진
 
 <p align="center">
@@ -33,7 +35,32 @@ GUITION JC-ESP32P4-M3-DEV에서 한국어로 대화하고 나와 AI의 말을 �
 
 데이터 케이블 한 개를 사용합니다. 대화 내용을 출력하려면 **대화를 시작하기 전에** 케이블을 USB3로 옮기세요. USB가 유일한 전원이면 케이블을 뽑을 때 보드의 임시 대화 기록이 사라집니다.
 
-## 빌드와 설치
+## 간편 설치
+
+**[v1.5.0 설치 ZIP 다운로드](https://github.com/kimdaewoong2022/openai-live-JC-ESP32P4-M3/releases/download/v1.5.0/OpenAI-Live-JC-ESP32P4-M3-v1.5.0-installer.zip)** · [릴리스 안내와 검증 파일](https://github.com/kimdaewoong2022/openai-live-JC-ESP32P4-M3/releases/tag/v1.5.0)
+
+제조사 출고 펌웨어가 남아 있는 **JC-ESP32P4-M3-DEV**의 최초 설치용입니다. ESP32-P4 리비전 **1.3**, 16 MiB 플래시, [지원하는 파티션 구성](install.py)이 필요합니다. ZIP에 펌웨어가 들어 있습니다. Web Serial을 지원하는 PC용 Chrome 또는 Edge와 USB 데이터 케이블만 준비하세요. 터미널과 개발 도구, API 키 없이 설치할 수 있습니다.
+
+1. **설치 ZIP**의 압축을 풀고 Chrome 또는 Edge로 `install.html`을 엽니다. GitHub에서 직접 받을 때는 **Assets**에서 파일명이 `-installer.zip`으로 끝나는 항목을 고르세요. *Source code*는 개발용 소스입니다.
+2. 시리얼 모니터를 닫고 다른 ESP 보드를 분리한 뒤 설치할 보드 한 대만 **USB2**에 연결합니다. **연결하고 백업하기**를 누르고 Espressif USB Serial/JTAG 포트를 선택하면 보드가 다운로드 모드로 전환됩니다.
+3. **백업 저장**을 눌러 `before-live.bin`(16 MiB)을 개인 폴더에 보관합니다. **저장한 백업 선택**을 눌러 방금 저장한 파일을 다시 고르세요. 컴퓨터에서 원본과 일치하는지 확인한 뒤 설치 버튼이 켜집니다. 백업은 복구에 필요하며 비밀번호가 포함될 수 있으니 공유하지 마세요.
+4. **펌웨어 1.5.0 설치**를 누릅니다. **설치 완료**가 나타날 때까지 창을 닫거나 케이블을 뽑지 마세요. 앱 영역(`0x20000`)에 기록하고 플래시 전체를 검증한 뒤 재부팅합니다. 자동으로 재시작되지 않으면 **검증 완료 후에만** RESET을 한 번 누르세요.
+5. 홈 화면에서 [Wi-Fi와 본인의 API 키를 설정](#첫-대화-시작하기)합니다. 설치기는 오프라인으로 작동하며 비밀번호나 API 키를 입력받지 않습니다.
+
+**포트가 보이지 않으면** USB2 단자와 데이터 케이블을 확인하고 시리얼 포트를 사용하는 프로그램을 닫으세요. 필요하면 BOOT를 누른 채 RESET을 한 번 누르고 BOOT를 놓은 뒤 다시 연결합니다. 보드 또는 파티션 검사에 실패하면 그대로 중단하세요. 플래시 전체를 지우거나 보안 설정을 변경하지 마세요. 기록 도중 중단됐다면 원본 백업을 보관하고 복구 방법을 확인한 뒤 진행하세요.
+
+**이미 OpenAI Live를 사용 중이라면** 이 설치기는 최초 설치만 지원합니다. 개발자용 업데이트·복원 명령에는 명령줄 도구가 처음 만든 백업 폴더가 필요합니다. 브라우저 백업에는 플래시 원본만 저장되며 명령줄 도구의 기기 등록 기록은 포함되지 않습니다.
+
+<details>
+<summary>앱 바이너리와 파일 무결성 확인</summary>
+
+[앱 .bin 다운로드](https://github.com/kimdaewoong2022/openai-live-JC-ESP32P4-M3/releases/download/v1.5.0/OpenAI-Live-JC-ESP32P4-M3-v1.5.0.bin) · [SHA-256 검증값](https://github.com/kimdaewoong2022/openai-live-JC-ESP32P4-M3/releases/download/v1.5.0/SHA256SUMS.txt) · [외부 라이선스 고지](https://github.com/kimdaewoong2022/openai-live-JC-ESP32P4-M3/releases/download/v1.5.0/THIRD-PARTY-NOTICES.txt)
+
+바이너리는 지원하는 보드의 **`0x20000`에서 시작하는 7 MiB 앱 영역** 전용입니다. `0x0`에 쓰지 마세요. 부트로더, 파티션 표, 제조사 데이터는 들어 있지 않습니다. 설치 ZIP에도 동일한 바이너리가 포함돼 있습니다. 다운로드한 파일의 SHA-256을 `SHA256SUMS.txt`에서 같은 이름의 항목과 비교할 수 있습니다. 오디오 코덱은 Espressif 제품 전용입니다. 재배포 시 고지 파일을 함께 제공하세요.
+
+</details>
+
+## 소스에서 빌드와 설치
 
 [ESP-IDF v5.5.6](https://github.com/espressif/esp-idf/releases/tag/v5.5.6)을 `esp32p4` 대상으로 설치하고 `export.sh`로 개발 환경을 활성화합니다. macOS에서 Git, CMake, Ninja, Python 3.12 이상, esptool 4.14.0, pyserial 3.5를 사용합니다. 빌드에는 API 키가 필요하지 않습니다.
 

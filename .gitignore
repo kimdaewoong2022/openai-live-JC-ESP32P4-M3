@@ -1,5 +1,7 @@
 # Machine-local SDK, build artifacts and caches
 .tools/
+node_modules/
+installer/dist/
 **/build/
 build-*/
 **/managed_components/

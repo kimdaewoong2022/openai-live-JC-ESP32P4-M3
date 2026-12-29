@@ -48,7 +48,30 @@ Optional compile checks · 선택 빌드 검사
 
 `voice-link`는 음성 라이브러리 링크만 검사합니다. RAM 진단용 결과물은 플래시에 설치하지 마세요. [이전 Mac 수신기](../legacy/README.md)는 현재 버전의 USB3 입력 기능에 필요하지 않습니다.
 
+## Package a release · 배포 파일 만들기
+
+Start with a clean application build from this checkout. Use Node.js 24 with npm and the activated IDF environment. Only maintainers need these steps. The two license downloads are checked against pinned SHA-256 values. The installer itself contains its dependencies and works offline.
+
+이 저장소의 소스로 앱을 새로 빌드하고 Node.js 24와 npm, ESP-IDF 환경을 준비합니다. 다음은 배포 파일을 만드는 절차입니다. 외부 라이선스 원문 두 건을 내려받아 고정된 해시와 대조합니다. 완성한 설치기는 인터넷 연결 없이 실행됩니다.
+
+```sh
+npm --prefix installer ci --ignore-scripts --no-audit --no-fund
+npm --prefix installer run build
+npm --prefix installer test
+python -B scripts/firmware_notices.py installer/dist
+python -B scripts/package_release.py
+(cd installer/dist && shasum -a 256 -c SHA256SUMS.txt)
+```
+
+Only publish the versioned application `.bin`, `-installer.zip`, `SHA256SUMS.txt` and `THIRD-PARTY-NOTICES.txt` from `installer/dist/`. The browser tests use synthetic flash with a simulated Web Serial port. They cannot verify physical USB timing or boot on a particular board. Never attach a flash read, backup or build directory.
+
+`installer/dist/`에서 버전이 붙은 앱 `.bin`과 `-installer.zip`, `SHA256SUMS.txt`, `THIRD-PARTY-NOTICES.txt` 네 파일만 배포합니다. 모의 USB 시험은 실제 보드의 통신이나 부팅을 확인할 수 없습니다. 플래시 백업과 빌드 폴더는 공개하지 마세요.
+
 ## Restore the original app · 원본 앱 복원
+
+These commands are for devices enrolled by `device.py backup` before installation. The browser installer saves a standalone private flash copy. Keep that copy with its original board. It is not a command-line enrollment directory.
+
+아래 명령은 설치 전 `device.py backup`으로 등록한 기기용입니다. 브라우저 설치기에서 저장한 백업은 기기별 플래시 원본 파일입니다. 해당 보드와 함께 보관하세요. 명령줄 도구에 필요한 기기 등록 정보는 별도로 생성되지 않습니다.
 
 **Only for intentional recovery.** Stop the conversation, connect the original board via USB2, close serial monitors and keep power stable. The first command removes saved Live credentials after `ERASE` confirmation. The last command writes the original app from this board’s verified backup after `JC-ESP32P4-M3-DEV` confirmation. It preserves the current NVS and data partitions. This is an application restore, not a factory reset.
 

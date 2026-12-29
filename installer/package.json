@@ -1,0 +1,14 @@
+{
+  "name": "jc-p4-installer",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test test.mjs serial.test.mjs",
+    "build": "node bundle.mjs"
+  },
+  "dependencies": {
+    "@espressif/esptool-js": "0.8.3",
+    "esbuild": "0.25.12",
+    "js-md5": "0.8.3"
+  }
+}

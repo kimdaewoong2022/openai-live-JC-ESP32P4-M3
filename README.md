@@ -8,6 +8,8 @@ Turn a GUITION JC-ESP32P4-M3-DEV into a Korean voice assistant. Tap the screen t
 
 보드에서 한국어로 대화하고 실시간 자막을 확인하세요. 대화를 마치면 USB 키보드로 요약이나 전체 대화를 입력할 수 있습니다. [한국어 설치 및 사용 방법](README.ko.md)
 
+**[Install without development tools](#quick-install)** · [Installer ZIP](https://github.com/kimdaewoong2022/openai-live-JC-ESP32P4-M3/releases/download/v1.5.0/OpenAI-Live-JC-ESP32P4-M3-v1.5.0-installer.zip) · [GitHub Releases](https://github.com/kimdaewoong2022/openai-live-JC-ESP32P4-M3/releases/tag/v1.5.0)
+
 ## Photos of the device
 
 <p align="center">
@@ -35,7 +37,32 @@ The reference unit has an ESP32-P4 revision 1.3, 16 MiB flash, 32 MiB PSRAM, a 4
 
 Use one data cable. Move it to USB3 **before** starting a conversation if you plan to export. Disconnecting the only power source clears the in-memory transcript.
 
-## Build and install
+## Quick install
+
+**[Download the v1.5.0 installer ZIP](https://github.com/kimdaewoong2022/openai-live-JC-ESP32P4-M3/releases/download/v1.5.0/OpenAI-Live-JC-ESP32P4-M3-v1.5.0-installer.zip)** · [Release notes and checksums](https://github.com/kimdaewoong2022/openai-live-JC-ESP32P4-M3/releases/tag/v1.5.0)
+
+Use this for the first installation on a **JC-ESP32P4-M3-DEV** with the original vendor firmware, ESP32-P4 rev **1.3**, 16 MiB flash and the [supported partition layout](install.py). The ZIP includes the firmware. You only need desktop Chrome or Edge with Web Serial and a USB data cable. No terminal, Python, ESP-IDF or API key is needed to install.
+
+1. Extract the **installer ZIP** and open `install.html` in Chrome or Edge. On the release page, choose the file ending in `-installer.zip` under **Assets**. The *Source code* downloads are for developers.
+2. Close serial monitors, disconnect other ESP boards and connect this board to **USB2**. Click **Connect & back up** and select the Espressif USB Serial/JTAG port. The board will enter download mode.
+3. Click **Save backup**. Store `before-live.bin` (16 MiB) in a private folder, then click **Choose saved backup** and select that same file. The installer checks the saved copy locally before it enables writing. Keep it for recovery. It can contain passwords.
+4. Click **Install firmware 1.5.0**. Keep the tab open and the cable connected until **Installation complete**. The installer writes the app at `0x20000` and checks the whole flash before rebooting. If needed, press RESET once **after** verification.
+5. When the home screen appears, [set up Wi-Fi and your own API key](#first-conversation). The installer works offline and never asks for credentials.
+
+**If the port is missing**, check the cable and USB2 connector, then close other serial tools. If needed, hold BOOT, tap RESET, release BOOT and reconnect. If the board or layout check fails, stop. Do not erase the flash or change security settings. After an interrupted write, keep the original backup and seek recovery help before trying another write.
+
+**Already running OpenAI Live?** This browser installer only handles a first installation. The developer update and restore commands require the original command-line backup directory. A browser backup is a raw flash copy and does not contain the enrollment records.
+
+<details>
+<summary>Standalone application binary and integrity checks</summary>
+
+[Application .bin](https://github.com/kimdaewoong2022/openai-live-JC-ESP32P4-M3/releases/download/v1.5.0/OpenAI-Live-JC-ESP32P4-M3-v1.5.0.bin) · [SHA-256 checksums](https://github.com/kimdaewoong2022/openai-live-JC-ESP32P4-M3/releases/download/v1.5.0/SHA256SUMS.txt) · [Third-party notices](https://github.com/kimdaewoong2022/openai-live-JC-ESP32P4-M3/releases/download/v1.5.0/THIRD-PARTY-NOTICES.txt)
+
+The binary is for the **7 MiB factory app slot at `0x20000`** on the supported layout. Never write it at `0x0`. It contains no bootloader, partition table or original vendor data. The ZIP embeds the identical binary. Compare the SHA-256 of your downloaded file against the matching line in `SHA256SUMS.txt`. The bundled audio codec is for use with Espressif products only. Keep the notices with the firmware.
+
+</details>
+
+## Build and install from source
 
 Start in a shell with [ESP-IDF v5.5.6](https://github.com/espressif/esp-idf/releases/tag/v5.5.6) installed for `esp32p4` and its `export.sh` sourced. The tested environment is macOS with Git, CMake, Ninja, Python 3.12 or newer, esptool 4.14.0 and pyserial 3.5. No API key is required to compile.
 
